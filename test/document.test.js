@@ -152,13 +152,10 @@ test('an absurdly deep document degrades to a diagnostic instead of overflowing'
   await withStore(async ({ path, make }) => {
     const store = make();
     await store.load();
-    let nested = {};
-    let cursor = nested;
-    for (let index = 0; index < 5000; index += 1) {
-      cursor.n = {};
-      cursor = cursor.n;
-    }
-    const text = JSON.stringify({ version: 1, providers: { p: { api: 'openai-completions', models: { m: nested } } } });
+    // Construct the wire input directly: JSON.stringify itself overflows on
+    // this depth on some platforms, before the document store can see it.
+    const nested = '{"n":'.repeat(5000) + '{}' + '}'.repeat(5000);
+    const text = '{"version":1,"providers":{"p":{"api":"openai-completions","models":{"m":' + nested + '}}}}';
     await writeFile(path, text, 'utf8');
 
     assert.doesNotThrow(() => store.observe(text), 'the observer must not throw');
