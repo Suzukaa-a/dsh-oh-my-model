@@ -1,0 +1,15 @@
+# Mount independent private LLM routes from models.json. The profile's native
+# @deepseek-ai/dsh-llm-pi-ai adapter remains mounted for its own providers.
+# Oh My Model creates no duplicate settings namespace or configurable-provider
+# cards; settings is consulted only to remove exact previously managed entries.
+- insert:
+    - id: dsh-oh-my-model
+      name: 'dsh-oh-my-model'
+      # config:
+      #   path: !!js dshHomePath('models.json')  # the default location
+      #   debounceMs: 100                        # external-edit settle time
+      #   # Read the mid-conversation capabilities pi-ai's catalog records for the
+      #   # model each entry sends. `false` turns off the AUTOMATIC part document-wide;
+      #   # an entry's own `inheritCompat: "provider/model"` still resolves, and
+      #   # `inheritCompat: false` still opts a single entry out.
+      #   inheritCapabilities: true

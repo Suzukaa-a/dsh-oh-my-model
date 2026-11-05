@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Oh My Model",
+    "description": "Manage AI providers and models in Settings, with catalog presets, aliases, per-model prompts and context compaction."
+  }
+}

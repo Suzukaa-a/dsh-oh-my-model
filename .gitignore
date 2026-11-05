@@ -1,0 +1,10 @@
+# Development convenience only: this links the harness module fallback so
+# `npm test` can resolve @earendil-works/pi-ai (and the settings/atomic-write
+# peers) from a checkout outside a profile. The catalog test skips with a
+# reason when it is absent, and the package's `files` list excludes it.
+node_modules
+.DS_Store
+dist/
+.playwright-cli/
+.release-review/
+.icon-codex-output.svg
