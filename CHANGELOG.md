@@ -1,6 +1,6 @@
 # 更新日志 / Changelog
 
-## 0.1.0-1（待发布）
+## 0.1.0-1
 
 - 重写中英文 README，并把详细配置与技术参考拆到 `docs/`。
 - 使用新的插件图标 `icon.svg`，随包提供并可通过 `./icon` 导出。
@@ -11,7 +11,7 @@
 
 npm 安装标识：`dsh-oh-my-model@0.1.0-1`。
 
-## 0.1.0-1 (pending release)
+## 0.1.0-1 (published)
 
 - Rewrote the Chinese and English README, and moved the detailed configuration
   and technical reference into `docs/`.
