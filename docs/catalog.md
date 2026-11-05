@@ -22,8 +22,9 @@ the stored `ETag`.
 - **Second origin.** `https://models.opencode.ai/api.json` is opencode's mirror
   of the same file and is tried if the first origin is unreachable. Each origin
   gets a 20-second timeout.
-- **Offline and cold-start use.** The cache is what makes the plugin usable with
-  no network: a failed refresh is logged and the cached dataset stays in use.
+- **Offline and cold-start operation.** The disk cache ensures the plugin works
+  without network access: a failed refresh logs a warning and the cached dataset
+  remains in use.
 - **Shape check.** A response must look like a provider table (at least one
   entry with a `models` object) before it replaces the cache, so a captive
   portal or error page cannot silently become the catalog.
@@ -42,15 +43,14 @@ the stored `ETag`.
 | `cost` | `cost` with `input`, `output`, `cacheRead`, `cacheWrite` |
 | `provider.npm` | An inferred wire protocol where the package is unambiguous |
 
-The effort vocabulary is narrowed to the levels the route profile accepts
+The reasoning effort vocabulary is narrowed to the levels accepted by the route profile
 (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). models.dev's `none`
-is deliberately not turned into a selectable level: the Responses and
-chat-completions builders fall back to `"none"` for *every* request that names
-no effort, so inheriting it would put `"none"` on default requests that many
-gateways reject. A cross-provider route
-that genuinely wants that spelling declares `reasoningEfforts: { off: "none" }`
-and owns the choice. A model whose only option is `off` is treated as a
-non-reasoning model.
+is deliberately excluded from selectable levels: Responses and chat-completions
+stream builders fall back to `"none"` for requests without an explicit effort setting,
+so inheriting it would attach `"none"` to default requests that many gateways reject.
+A cross-provider route requiring that specific wire spelling can declare
+`reasoningEfforts: { off: "none" }` explicitly. A model whose only option is `off`
+is treated as a non-reasoning model.
 
 Cost records without finite `input` and `output` are treated as absent rather
 than guessed; the route then falls back to the adapter's zero default unless the
@@ -124,12 +124,14 @@ that needs one declares it in `compat`.
 > `inheritCompat` simply resolves nothing, with a warning. The models.dev
 > catalog is still available from its cache.
 
-## What is not inherited
+## Non-inherited fields and route overrides
 
-- **Cost** is inherited (vendor list price) and can be overridden per entry.
-- **`compat` request-shaping flags** are not inherited.
-- **Provider-level fields** other than `api` are not inherited from the catalog;
-  a custom provider states its own base URL, credentials, headers, timeouts, and
-  retry policy.
-- **`inheritCompat`** never invents a capability: a catalog entry that records
-  no switches contributes none.
+- **`compat` request-shaping flags**: Parameters such as `forceAdaptiveThinking`
+  or `supportsStrictTools` belong to the upstream vendor's endpoint and are not
+  inherited; declare them explicitly in `compat` if needed.
+- **Provider-level settings**: Aside from inferred `api`, custom providers must
+  explicitly declare their own base URL, credentials, headers, timeouts, and retry policy.
+- **Catalog omissions**: `inheritCompat` never invents a capability: a catalog entry
+  that records no switches contributes none.
+- **Cost overrides**: Inherited pricing reflects vendor list rates and can be
+  overridden per entry.

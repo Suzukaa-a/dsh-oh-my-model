@@ -179,7 +179,9 @@ the upstream provider expects.
 
 Values are merged underneath per-request caller values, so a call that supplies
 its own `service_tier` wins. `samplingParams` must be a JSON object; an empty
-object is reported as a warning because it adds nothing.
+object is reported as a warning because it adds nothing. Note that options like
+`service_tier: "priority"` require upstream provider support, may carry different
+pricing, and provide no performance guarantee.
 
 ### cost
 
@@ -357,10 +359,10 @@ because the compiler reports that decision as `apiSources`.
   compile and can still be saved. Examples: unknown `inherit` reference, alias
   cycle, `inherit` + `aliasOf` together, invalid field type, missing protocol.
 - Unknown fields are reported as warnings and ignored. An unknown **root** field
-  is also a warning, but it says saving would drop it.
-- Saving a structurally broken draft is refused before the file is touched.
-- An invalid external edit keeps the last good routes running; the editor reports
-  the file error and the routes stay on the previous accepted snapshot.
+  also issues a warning noting that saving will drop it.
+- Saving a structurally invalid draft is refused before the file is modified on disk.
+- An invalid external edit leaves active routes running on the last known good snapshot;
+  the editor displays the file error and current routes remain unchanged.
 
 ## Plugin configuration
 

@@ -39,8 +39,8 @@
     "models.example.json",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md",
-    "docs/"
+    "docs/",
+    "README.zh-CN.md"
   ],
   "scripts": {
     "test": "node --test",
@@ -103,7 +103,14 @@
   },
   "publishConfig": {
     "access": "public",
-    "registry": "https://registry.npmjs.org",
-    "tag": "next"
+    "registry": "https://registry.npmjs.org"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Suzukaa-a/dsh-oh-my-model.git"
+  },
+  "homepage": "https://github.com/Suzukaa-a/dsh-oh-my-model#readme",
+  "bugs": {
+    "url": "https://github.com/Suzukaa-a/dsh-oh-my-model/issues"
   }
 }

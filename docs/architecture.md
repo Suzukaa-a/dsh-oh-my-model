@@ -1,26 +1,26 @@
 # Architecture
 
-This page documents how the plugin is put together for maintainers and for
-code that consumes its host services. Nothing here is required to use it.
+This document describes the internal architecture of `dsh-oh-my-model` for maintainers
+and downstream consumers of its host services. Everyday plugin usage does not require this knowledge.
 
 ## Modules
 
 | Module | Role |
 | --- | --- |
-| `core.js` | The compiler. Source document → pi-ai provider configuration, with no imports. Structural damage throws; a broken entry becomes a diagnostic and its siblings still compile. |
+| `core.js` | The compiler. Source document → pi-ai provider configuration, with no imports. Structural schema errors throw; an invalid entry produces a diagnostic while its siblings still compile. |
 | `catalog.js` | Adapts the models.dev dataset into the entry shape the compiler consumes, and derives a protocol from each provider's SDK package. |
-| `catalog-source.js` | The disk cache and conditional refetch: the I/O half, with no refresh policy. |
+| `catalog-source.js` | The disk cache and conditional refetch: the I/O layer, decoupled from refresh policy. |
 | `capabilities.js` | The pi-ai transcript-capability catalog (the five mid-conversation switches). |
-| `document.js` | The file store: load, compile, watch, revision-fenced atomic save, and last-good behavior for an invalid external edit. |
-| `managed.js` | Which providers this plugin installed, and the serialized profile it installed for each. Nothing outside this record is ever removed. |
+| `document.js` | The file store: load, compile, watch, revision-fenced atomic save, and last-known-good behavior for invalid external edits. |
+| `managed.js` | Tracks which providers this plugin installed and the serialized profile installed for each. Nothing outside this record is ever removed. |
 | `index.js` | The host plugin: owns the document, registers private routes, migrates previously managed settings entries, installs compaction policy, and serves the editor. |
 | `custom.js` | A private `PiAiAdapter` instance with native retry-policy resolution and explicit reasoning capability normalization. |
-| `custom-auth.js` | Durable pi-ai credential records and ambient auth over the Harness credentials and launch-environment services. |
-| `outbound.js` | Immutable route-local `ProviderStreams` wrappers for wire ids, request-body defaults, and model costs. |
+| `custom-auth.js` | Durable pi-ai credential records and ambient auth over Harness credentials and launch-environment services. |
+| `outbound.js` | Immutable route-local `ProviderStreams` wrappers for wire IDs, request-body defaults, and model costs. |
 | `credentials.js` | Credential reference validation, write-only secret entry, and redacted presence responses. |
 | `prompts.js` | Exact-route prompt sections tied to the accepted model configuration. |
-| `compaction.js` | Keeps every live `compaction-basic` engine's per-model policy equal to the document. |
-| `client.js` | The bilingual Web Settings editor, hand-written in DSH's lazy-CJS bundle protocol with no build step. |
+| `compaction.js` | Synchronizes each active `compaction-basic` engine's per-model policies with the document. |
+| `client.js` | The bilingual Web Settings editor, implemented in DSH's lazy-CJS bundle protocol with no build step. |
 
 ## Host composition
 
@@ -54,9 +54,9 @@ remains, private registration reports a conflict instead of claiming success.
 The old `llm-pi-ai` adapter and other providers are left untouched.
 
 The ownership record is scoped to the profile, settings entry, and document
-path, and any missing/unreadable/malformed/out-of-scope record means "own
-nothing" — a stale route is preferable to deleting a user's configuration. It is
-written through a temporary file and rename.
+path. Any missing, unreadable, malformed, or out-of-scope record defaults to
+"own nothing" — preserving an existing route is always favored over deleting user
+configuration. It is written atomically via a temporary file and rename.
 
 ## Per-model prompt sections
 
@@ -78,10 +78,10 @@ history.
 
 ## Compaction policy installer
 
-The plugin finds live compaction engines in the service store (including
+The plugin discovers active compaction engines in the service store (including
 isolated realms) and replaces only their resolved `config.modelPolicies`
-table. It keeps each engine's pristine configuration so removing a tunable can
-restore the default, and it re-sweeps on `agent/created` so an engine mounted
+table. It retains each engine's pristine configuration so removing a tunable
+restores the default, and it re-scans on `agent/created` so an engine mounted
 after the document load receives the current table. Any backend without a
 `modelPolicies` array is left alone; the compaction transaction, retention
 algorithm, summarizer call, request envelope, and session log are untouched.
@@ -123,8 +123,8 @@ browser login cookie guard these endpoints exactly like `/api`.
 - `POST` requires `content-type: application/json` and a JSON object body,
   bounded to 1 MiB.
 - `save` is a full-document replacement fenced by the revision the client
-  edited from. Errors answer `409` for a revision conflict, `400` for an invalid
-  document, and keep the previous accepted routes.
+  edited from. Errors respond with `409` for a revision conflict and `400` for an invalid
+  document, retaining the previously accepted routes.
 - Validation never touches the disk.
 
 The mutation surface stays deliberately small: every write is one atomic file
@@ -137,7 +137,7 @@ replacement.
 - The save compares the revision **inside** the lock, so two writers cannot both
   pass a stale check and then overwrite each other.
 - The document is fully compiled before anything is written, so a document that
-  parses but cannot compile cannot destroy the previous working file.
+  parses but fails compilation cannot destroy or corrupt the existing working file.
 - The catalog cache and ownership record are also written through temporary
   files and renamed.
 - The file watcher ignores its own writes by comparing text; an identical

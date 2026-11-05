@@ -18,8 +18,8 @@ Peer dependencies:
 - `chokidar` `^4.0.0 || ^5.0.0` (optional)
 
 Installing a bundle whose declared peers fall outside the running DSH version is
-rejected by the plugin manager before it downloads anything. Do not bypass the
-gate by hand-editing the profile.
+rejected by the plugin manager before downloading anything. Do not bypass this check
+by manually editing the profile.
 
 ## Tested combinations
 
@@ -55,14 +55,14 @@ For npm installs, select the desired `dsh-oh-my-model` version in **Plugins**,
 then restart DSH. For a local directory installed through a `link:` dependency:
 
 1. Keep the existing link; replace the files in the linked directory.
-2. Restart the Harness process. A browser refresh alone cannot reload the Host
-   module.
-3. Reopen **Settings → Models** and reload the page. The Client artifact is
-   loaded after the Host restart.
+2. Restart the Harness process. A browser refresh alone cannot reload host
+   modules.
+3. Reopen **Settings → Models** and reload the page. The client artifact is
+   loaded after the host restart.
 
 Do not reinstall the same directory just to refresh it: the plugin manager
 reports that it is already installed, and removing a bundle that is currently
-serving routes can interrupt active conversations. A package replacement loads a
+serving routes can disrupt active conversations. A package replacement loads a
 fresh JavaScript module generation only on a process restart.
 
 If the bundle was not previously selected, install it through the sidebar
