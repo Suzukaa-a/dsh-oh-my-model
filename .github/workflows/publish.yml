@@ -6,6 +6,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      dist_tag:
+        description: 'Promote the checked-out package version to this npm dist-tag (e.g. latest)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'Suzukaa-a/dsh-oh-my-model'
+    if: github.repository == 'Suzukaa-a/dsh-oh-my-model' && github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,3 +66,27 @@ jobs:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
           RELEASE_DIST_TAG: ${{ steps.release.outputs.dist-tag }}
         run: npm publish "$RUNNER_TEMP/dsh-oh-my-model-${RELEASE_VERSION}.tgz" --access public --tag "$RELEASE_DIST_TAG" --provenance --registry=https://registry.npmjs.org
+
+  # Token-free channel management: a dispatched run moves one dist-tag (usually
+  # latest, for a rollback or a promotion) onto the version in package.json. It
+  # needs the trusted publisher's "Allow npm dist-tag" permission.
+  dist-tag:
+    if: github.repository == 'Suzukaa-a/dsh-oh-my-model' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.11.0'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Install npm with OIDC support
+        run: npm install --global npm@11.6.2 --registry=https://registry.npmjs.org
+      - name: Move the requested dist-tag onto this version
+        env:
+          DIST_TAG: ${{ inputs.dist_tag }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          npm dist-tag add "dsh-oh-my-model@$version" "$DIST_TAG"
