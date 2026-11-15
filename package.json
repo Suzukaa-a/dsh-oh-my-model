@@ -1,6 +1,6 @@
 {
   "name": "dsh-oh-my-model",
-  "version": "0.1.0-1",
+  "version": "0.1.0-2",
   "description": "Manage AI providers and models in DeepSeek Harness, with catalog presets, aliases, per-model prompts and a bilingual editor.",
   "type": "module",
   "exports": {

@@ -24,7 +24,7 @@ Requires DSH `>=0.1.5-rc.3 <0.3.0` and Node.js `>=22.13`.
 
 ## Installation
 
-Install `dsh-oh-my-model@0.1.0-1` from the **Plugins** page. You can also install from a local directory:
+Install `dsh-oh-my-model@0.1.0-2` from the **Plugins** page. You can also install from a local directory:
 
 1. Open **Plugins** in the sidebar and install the package using the directory's absolute path.
 2. Restart DSH, then navigate to **Settings → Models** to access the **Oh My Model** panel below.
