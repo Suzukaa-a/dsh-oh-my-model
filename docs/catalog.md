@@ -11,6 +11,24 @@ Two different catalogs feed a compiled route:
 They are separate on purpose. models.dev has richer metadata; pi-ai has the
 protocol switches.
 
+## Live upstream model list
+
+A third list is not a catalog: a provider can be asked which models it currently
+advertises. The editor's **Fetch upstream models** button calls the host's `models`
+route with the provider's base URL, protocol, and credential reference, and shows
+the returned ids (see [Architecture](architecture.md#upstream-model-list)).
+
+- It is **on demand**: fetched only when asked, never cached, and never merged into
+  `models.json` on its own.
+- It is **not authoritative**: it says which model ids exist at that endpoint, not
+  what they can do. Limits, modalities, reasoning levels, and pricing still come from
+  models.dev (`inherit`), and mid-conversation switches still come from pi-ai's
+  capability table.
+- Its only use is **adding entries**: the editor appends the selected ids to the
+  provider as plain `{}` model entries in its draft. Nothing is written until Save,
+  and a fetched entry then behaves like a manually typed one — it inherits the same
+  way, once it states `inherit` or `aliasOf`.
+
 ## models.dev
 
 The metadata catalog is [models.dev](https://models.dev/api.json). At the time

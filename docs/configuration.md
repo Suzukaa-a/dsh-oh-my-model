@@ -86,6 +86,12 @@ each accepts the value pi-ai itself accepts.
 | `modelOverrides` | Rejected — this plugin always compiles an explicit model list, so put those fields on the model entries instead. |
 | `disabled` | `true` keeps the definition but removes the provider from compiled routes. Must be a real boolean. |
 
+Typed API keys are not document fields. The editor's **Save** writes any typed key to
+the Harness credentials store and then saves the document, and **Discard** drops
+typed keys with the rest of the draft. `models.json` only ever records the
+`apiKeyEnv` reference; a key never appears in the document, the draft, a validation
+request, or a log.
+
 ## Model fields
 
 | Field | Meaning |

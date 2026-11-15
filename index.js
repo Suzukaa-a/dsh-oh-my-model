@@ -14,6 +14,7 @@ import { readManagedState, writeManagedState } from './managed.js';
 import { createCustomAdapter } from './custom.js';
 import { credentialOperation } from './credentials.js';
 import { createPromptInstaller } from './prompts.js';
+import { upstreamOperation } from './upstream-models.js';
 
 export const name = 'dsh-oh-my-model';
 export const inject = ['webServer', 'connection', 'llm'];
@@ -400,6 +401,14 @@ export function apply(ctx, config) {
 
   route('credential', 'POST', async (body, res) => {
     const result = await credentialOperation(ctx, body);
+    sendJson(res, result.status, result.payload);
+  });
+  // Discovering a provider's own model list is a request the page cannot make
+  // itself: it is cross-origin, it needs the credential value, and the login
+  // cookie must not be sent to a third party. The operation validates its own
+  // body, so this route stays transport-only.
+  route('models', 'POST', async (body, res) => {
+    const result = await upstreamOperation(ctx, body);
     sendJson(res, result.status, result.payload);
   });
   route('describe', 'GET', (_body, res) => sendJson(res, 200, {

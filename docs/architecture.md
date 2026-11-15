@@ -10,6 +10,7 @@ and downstream consumers of its host services. Everyday plugin usage does not re
 | `core.js` | The compiler. Source document → pi-ai provider configuration, with no imports. Structural schema errors throw; an invalid entry produces a diagnostic while its siblings still compile. |
 | `catalog.js` | Adapts the models.dev dataset into the entry shape the compiler consumes, and derives a protocol from each provider's SDK package. |
 | `catalog-source.js` | The disk cache and conditional refetch: the I/O layer, decoupled from refresh policy. |
+| `upstream-models.js` | The live upstream model list: derives the endpoint for one provider, performs the authenticated request with a bounded timeout, and normalizes the advertised ids. An editor helper, separate from the models.dev catalog and never persisted. |
 | `capabilities.js` | The pi-ai transcript-capability catalog (the five mid-conversation switches). |
 | `document.js` | The file store: load, compile, watch, revision-fenced atomic save, and last-known-good behavior for invalid external edits. |
 | `managed.js` | Tracks which providers this plugin installed and the serialized profile installed for each. Nothing outside this record is ever removed. |
@@ -111,7 +112,7 @@ service rather than guessing private routes from the built-in settings namespace
 The page talks to its host half over same-origin routes:
 
 ```
-/dsh-oh-my-model/{describe,catalog,validate,save,reload,credential}
+/dsh-oh-my-model/{describe,catalog,validate,save,reload,credential,models}
 ```
 
 The legacy `/model-split/` prefix remains registered for already-open clients
@@ -127,8 +128,59 @@ browser login cookie guard these endpoints exactly like `/api`.
   document, retaining the previously accepted routes.
 - Validation never touches the disk.
 
-The mutation surface stays deliberately small: every write is one atomic file
-replacement.
+The document mutation surface stays deliberately small: every document write is one
+atomic file replacement. Saving the editor's typed keys is a separate credentials-store
+write performed before the document save; the key never enters the document.
+
+### Upstream model list
+
+`POST /dsh-oh-my-model/models` asks one provider's endpoint which models it
+advertises; the editor uses it to add ids instead of having them typed. Every body
+field is optional: `provider` (used only to fall back to a pi-ai built-in base URL),
+`api` (default `openai-completions`), `baseURL`, `apiKeyEnv`, and `headers` (extra
+upstream request headers, a plain object of string values). It uses the same
+connection fence, login-cookie guard, JSON content-type check, and 1 MiB body bound
+as the other `POST` routes, and is a thin proxy around one `fetch` with redirects
+followed and a 15-second timeout:
+
+- The endpoint is the base URL with trailing slashes trimmed and `/models` appended
+  unless the pathname already ends with it. A bare-origin `anthropic-messages` base
+  gets `/v1/models`, matching pi-ai's `https://api.anthropic.com` default.
+- `openai-*` sends `authorization: Bearer <key>`; `anthropic-messages` sends
+  `x-api-key` and `anthropic-version: 2023-06-01` — both only when a key resolved.
+  Caller headers are applied last and win on a case-insensitive name collision.
+  Without a reference no auth header is sent, so keyless local gateways work.
+- Credentials stay references: `apiKeyEnv` is resolved from the credentials store,
+  then from the launch environment, exactly like a compiled route. The key never
+  reaches the response, the document, or a log line.
+
+A success is `{ ok: true, models: [{ id, name? }], count, url }`, with `url` naming
+the derived endpoint actually called. A bare array, `{ data: [...] }` and
+`{ models: [...] }` are all accepted; entries may be strings or objects, with the id
+taken from `id|model|modelId|slug|name` and the display name from
+`name|display_name|displayName|label`. Ids are trimmed, ids containing whitespace
+and duplicates are dropped, upstream order is preserved, and at most 2000 entries
+are returned. A `name` equal to the id or empty is omitted. Failures are
+`{ ok: false, code, message }`:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `invalid-upstream-request` | A field has the wrong type, the base URL is not plain http(s) (or carries userinfo, a query, or a fragment), the `api` is unsupported, or `headers` is not a plain dictionary of valid string headers. |
+| 400 | `missing-upstream-base-url` | No explicit base URL and no pi-ai built-in for `provider`. |
+| 400 | `missing-credential` | `apiKeyEnv` was given but neither the credentials store nor the launch environment has a value. |
+| 502 | `upstream-unauthorized` | The upstream answered 401 or 403. |
+| 502 | `upstream-not-found` | The upstream answered 404. |
+| 502 | `upstream-http-error` | Any other non-2xx; the message names the status. |
+| 502 | `upstream-unreachable` | The request failed before a response arrived. |
+| 502 | `upstream-invalid-response` | The body is not JSON or carries no recognized list. |
+| 504 | `upstream-timeout` | The 15-second timeout fired. |
+
+Messages may name the derived endpoint, the provider or the credential reference, and
+the HTTP status; they never carry the key or the request headers. The route is
+read-only: it writes neither the document nor the credential store. The editor keeps
+the returned ids in its draft; nothing is persisted until Save. A fetched id becomes
+the same `{}` entry a manually typed id would be, and the list is not cached or
+merged into `models.json` on its own.
 
 ## Files and permissions
 
@@ -145,12 +197,12 @@ replacement.
 
 ## Tests
 
-`npm test` runs the compiler, catalog integration, document store, credentials,
-prompt, compaction, and client-bundle tests in a plain Node process. The suite
-never needs the network: the catalog is exercised against a fixture, and the test
-that walks the real dataset is skipped unless a copy exists at
-`/tmp/oc-catalog.json` (override with `MODEL_SPLIT_TEST_DATASET`). Fetching is
-tested through an injected `fetch`.
+`npm test` runs the compiler, catalog integration, upstream-model discovery,
+document store, credentials, prompt, compaction, and client-bundle tests in a
+plain Node process. The suite never needs the network: the catalog and the
+upstream model route are exercised against an injected `fetch`, and the test that
+walks the real dataset is skipped unless a copy exists at `/tmp/oc-catalog.json`
+(override with `MODEL_SPLIT_TEST_DATASET`).
 
 `npm run check` syntax-checks every published module and tool, and
 `node tools/verify-document.mjs <models.json> <cached-catalog.json>` compiles a

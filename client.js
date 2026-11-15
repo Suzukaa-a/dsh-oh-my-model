@@ -13,11 +13,13 @@
 // module table; everything else is plain markup styled with the DSH theme
 // tokens, which keeps the bundle independent of client-package versions.
 //
-// Transport. The panel talks to its own host half over five same-origin routes
-// (`/dsh-oh-my-model/{describe,catalog,validate,save,reload}`). Those sit behind the
-// composition's `connection` trust fence, and the browser's login cookie rides
-// along on a same-origin `fetch`. Editing is staged locally and committed as one
-// revision-fenced full-document replacement.
+// Transport. The panel talks to its own host half over seven same-origin routes
+// (`/dsh-oh-my-model/{describe,catalog,validate,save,reload,credential,models}`).
+// Those sit behind the composition's `connection` trust fence, and the browser's
+// login cookie rides along on a same-origin `fetch`. Editing is staged locally
+// and committed as one revision-fenced full-document replacement; the same Save
+// also writes any typed API keys to the credential store, so the panel offers
+// exactly one save action.
 window.__ModuleLoader__.load({
   // Must equal the installed package name: it is the boot-graph row id the
   // shell looks the factory up by.
@@ -207,7 +209,7 @@ window.__ModuleLoader__.load({
   "Hide the source path, route list, and warnings": "Hide the source path, route list, and warnings",
   "Show the source path, route list, and warnings": "Show the source path, route list, and warnings",
   "Fix the reported errors first": "Fix the reported errors first",
-  "Write the document and update the live routes": "Write the document and update the live routes",
+  "Save the document, write any typed API keys, and update the live routes": "Save the document, write any typed API keys, and update the live routes",
   "This file could not be read, so the live routes are still the last good ones:": "This file could not be read, so the live routes are still the last good ones:",
   "The document changed on disk since revision ": "The document changed on disk since revision ",
   "Loaded the newer revision from disk.": "Loaded the newer revision from disk.",
@@ -237,8 +239,6 @@ window.__ModuleLoader__.load({
   "Independent provider definitions. Saving updates only the routes managed by this document.": "Independent provider definitions. Saving updates only the routes managed by this document.",
   "API key": "API key",
   "Enter a new key": "Enter a new key",
-  "Update credential": "Update credential",
-  "Save credential": "Save credential",
   "Remove credential": "Remove stored credential",
   "Enter a valid credential reference first.": "Enter a valid credential reference first.",
   "Checking credential…": "Checking credential…",
@@ -248,7 +248,6 @@ window.__ModuleLoader__.load({
   "Environment credentials can remain available after removing the stored value.": "Environment credentials can remain available after removing the stored value.",
   "Source": "Source",
   "Read only": "Read only",
-  "Credentials are saved separately and immediately. Save the provider draft to use this reference.": "Credentials are saved separately and immediately. Save the provider draft to use this reference.",
   "invalid-credential-request": "Enter a valid environment-variable credential reference.",
   "invalid-credential-value": "Enter a valid credential value.",
   "credentials-unavailable": "The credentials store is unavailable.",
@@ -262,7 +261,33 @@ window.__ModuleLoader__.load({
   "model": "model",
   "auto": "auto",
   "error": "error",
-  "warning": "warning"
+  "warning": "warning",
+
+  "Fetch upstream models": "Fetch upstream models",
+  "Fetching models…": "Fetching models…",
+  "Search models": "Search models",
+  "already added": "already added",
+  "Select all new": "Select all new",
+  "Clear selection": "Clear selection",
+  "Refresh": "Refresh",
+  "Close": "Close",
+  "No models came back from the upstream endpoint.": "No models came back from the upstream endpoint.",
+  "No models match this search.": "No models match this search.",
+  "Fetched from ": "Fetched from ",
+  " models found": " models found",
+  "Credential saved.": "Credential saved.",
+  "Add selected": "Add selected",
+  "The api key is written to the Harness credential store when Save is pressed; models.json keeps only the reference.": "The api key is written to the Harness credential store when Save is pressed; models.json keeps only the reference.",
+  "Save could not write one of the credentials; the document was not saved.": "Save could not write one of the credentials; the document was not saved.",
+  "invalid-upstream-request": "The fetch request is not valid — check the base url, protocol, and header fields.",
+  "missing-upstream-base-url": "The provider needs a base url before its models can be fetched.",
+  "missing-credential": "The configured credential reference holds no value.",
+  "upstream-unauthorized": "The upstream endpoint rejected the credential (401 or 403).",
+  "upstream-not-found": "The upstream endpoint was not found (404).",
+  "upstream-http-error": "The upstream endpoint answered with an error status.",
+  "upstream-unreachable": "The upstream endpoint could not be reached.",
+  "upstream-timeout": "The upstream endpoint took too long to answer.",
+  "upstream-invalid-response": "The upstream endpoint did not return a usable model list."
 };
     var ZH = {
   "Search providers and models": "搜索服务商和模型",
@@ -437,7 +462,7 @@ window.__ModuleLoader__.load({
   "Hide the source path, route list, and warnings": "收起详细路径与诊断信息",
   "Show the source path, route list, and warnings": "查看配置文件路径与详细诊断",
   "Fix the reported errors first": "请先修复提示的错误后再保存",
-  "Write the document and update the live routes": "保存配置并立即应用到生效路由",
+  "Save the document, write any typed API keys, and update the live routes": "保存配置、写入已输入的 API 密钥并更新生效路由",
   "This file could not be read, so the live routes are still the last good ones:": "配置文件读取失败：",
   "The document changed on disk since revision ": "检测到外部修改，当前基线版本：",
   "Loaded the newer revision from disk.": "已加载外部修改后的新版本。",
@@ -467,8 +492,6 @@ window.__ModuleLoader__.load({
   "Independent provider definitions. Saving updates only the routes managed by this document.": "独立管理服务商，保存后更新本插件的路由。",
   "API key": "API 密钥",
   "Enter a new key": "输入新的 API 密钥",
-  "Update credential": "更新密钥",
-  "Save credential": "保存密钥",
   "Remove credential": "清除已存密钥",
   "Enter a valid credential reference first.": "请先填写凭据引用。",
   "Checking credential…": "正在检查密钥状态…",
@@ -478,7 +501,6 @@ window.__ModuleLoader__.load({
   "Environment credentials can remain available after removing the stored value.": "清除已存密钥后，仍可使用同名环境变量。",
   "Source": "来源",
   "Read only": "环境变量只读",
-  "Credentials are saved separately and immediately. Save the provider draft to use this reference.": "密钥单独保存并立即生效。修改引用后，还需保存配置。",
   "invalid-credential-request": "变量名格式不符合规范，建议使用大写英文字母、数字和下划线。",
   "invalid-credential-value": "密钥内容不能为空。",
   "credentials-unavailable": "系统安全凭据服务当前不可用。",
@@ -492,7 +514,33 @@ window.__ModuleLoader__.load({
   "model": "模型",
   "auto": "自动",
   "error": "错误",
-  "warning": "警告"
+  "warning": "警告",
+
+  "Fetch upstream models": "获取上游模型列表",
+  "Fetching models…": "正在获取模型…",
+  "Search models": "搜索模型",
+  "already added": "已添加",
+  "Select all new": "全选新模型",
+  "Clear selection": "清除勾选",
+  "Refresh": "刷新",
+  "Close": "关闭",
+  "No models came back from the upstream endpoint.": "上游接口未返回任何模型。",
+  "No models match this search.": "没有符合搜索条件的模型。",
+  "Fetched from ": "获取自 ",
+  " models found": " 个模型",
+  "Credential saved.": "密钥已保存。",
+  "Add selected": "添加所选",
+  "The api key is written to the Harness credential store when Save is pressed; models.json keeps only the reference.": "点击“保存”时，API 密钥会写入 Harness 凭据存储；models.json 只保留引用名称。",
+  "Save could not write one of the credentials; the document was not saved.": "有密钥写入失败，配置文件未保存。",
+  "invalid-upstream-request": "获取请求无效，请检查接口地址、协议和请求头。",
+  "missing-upstream-base-url": "请先填写该服务商的接口地址，再获取模型列表。",
+  "missing-credential": "所配置的凭据引用没有对应的密钥值。",
+  "upstream-unauthorized": "上游接口拒绝了当前密钥（401 或 403）。",
+  "upstream-not-found": "上游接口不存在（404）。",
+  "upstream-http-error": "上游接口返回了错误状态。",
+  "upstream-unreachable": "无法连接到上游接口。",
+  "upstream-timeout": "上游接口响应超时。",
+  "upstream-invalid-response": "上游接口未返回可用的模型列表。"
 };
     var translator = null;
     var localeService = null;
@@ -511,6 +559,7 @@ window.__ModuleLoader__.load({
     var SAVE_ROUTE = '/dsh-oh-my-model/save';
     var RELOAD_ROUTE = '/dsh-oh-my-model/reload';
     var CREDENTIAL_ROUTE = '/dsh-oh-my-model/credential';
+    var UPSTREAM_MODELS_ROUTE = '/dsh-oh-my-model/models';
 
     /**
      * How long a save waits for the settings push to settle, and how many times
@@ -713,6 +762,41 @@ window.__ModuleLoader__.load({
       });
     }
 
+    /**
+     * Add many models in one rewrite, in the given order and preserving the
+     * provider's existing key order.
+     *
+     * Ids already present and ids containing whitespace are skipped: the
+     * upstream list can contain either, and a whitespace id is a document error
+     * the picker would otherwise be bulk-inserting. When nothing was added the
+     * identical draft object comes back, so a caller can tell "no change" from
+     * "changed" by identity the way the other draft helpers allow.
+     */
+    function addModelEntries(draft, providerId, ids) {
+      var provider = draft.providers[providerId];
+      if (!isRecord(provider) || !isRecord(provider.models)) return draft;
+      var added = false;
+      var next = null;
+      asArray(ids).forEach(function (id) {
+        if (typeof id !== 'string') return;
+        var trimmed = id.trim();
+        if (trimmed === '' || /\s/.test(trimmed)) return;
+        if (next === null) {
+          next = {};
+          Object.keys(provider.models).forEach(function (key) { setKey(next, key, provider.models[key]); });
+        }
+        if (!Object.hasOwn(next, trimmed)) { setKey(next, trimmed, {}); added = true; }
+      });
+      return added ? replaceProvider(draft, providerId, withModels(provider, next)) : draft;
+    }
+
+    /** The same provider entry with a rebuilt `models` map, other fields intact. */
+    function withModels(provider, models) {
+      var next = {};
+      Object.keys(provider).forEach(function (key) { setKey(next, key, key === 'models' ? models : provider[key]); });
+      return next;
+    }
+
     function removeModel(draft, providerId, modelId) {
       return mutateProvider(draft, providerId, function (provider) {
         var models = {};
@@ -850,6 +934,22 @@ window.__ModuleLoader__.load({
       '.ms-capabilities{display:flex;flex-direction:column;gap:10px;padding-bottom:16px}',
       '.ms-capability-options{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}',
       '.ms-json-body{display:flex;flex-direction:column;gap:8px;min-width:0}.ms-json-body>.ms-textarea{min-height:120px}',
+      // The upstream-model picker inside a provider card: a quiet inset panel,
+      // not another card, with a scrollable list that never grows unbounded.
+      '.ms-upstream{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 12px;background:var(--dsw-alias-interactive-bg-hover,#26314805);border:1px solid var(--dsw-alias-border-l2,#00000014);border-radius:10px}',
+      '.ms-upstream-list{display:flex;flex-direction:column;min-width:0;max-height:280px;overflow:auto;border:1px solid var(--dsw-alias-border-l1,#0000000a);border-radius:8px}',
+      '.ms-upstream-row{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 10px;border-bottom:.5px solid var(--dsw-alias-border-l1,#0000000a)}',
+      '.ms-upstream-row:last-child{border-bottom:0}',
+      '.ms-upstream-row .ms-mono{font-weight:500;flex:0 1 auto;min-width:0}',
+      '.ms-upstream-row.has-name .ms-mono{flex:0 1 auto}',
+      '.ms-upstream-name{flex:1 1 auto;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.ms-upstream-added{flex:none;font-size:11px;line-height:18px;color:var(--dsw-alias-label-tertiary,#81858c)}',
+      '.ms-upstream-foot{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.ms-upstream-foot .ms-grow{flex:1 1 auto}',
+      '.ms-upstream-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+      '.ms-upstream .ms-note{flex:1 1 140px;min-width:0}',
+      '.ms-upstream-row .ms-check{white-space:normal}',
+      '@container(max-width:480px){.ms-upstream-row{padding:5px 8px}.ms-upstream{padding:8px}}',
 
       '.ms-input:read-only,.ms-input:disabled{color:var(--dsw-alias-label-tertiary,#81858c);background:transparent}',
       '.ms-input[aria-invalid=true]{border-color:var(--dsw-alias-state-error-primary,#ec1313)}',
@@ -1300,11 +1400,19 @@ window.__ModuleLoader__.load({
       return String(value);
     }
 
+    /**
+     * The api-key field, controlled. The panel owns the typed value: it stays in
+     * a pending-secrets table until the one global Save writes it to the
+     * credential store, so this editor holds only the status it can answer for
+     * itself — configured/writable/source, the retry link, and the immediate
+     * removal of a stored value. There is deliberately no save button of its
+     * own: two save actions that persisted different halves of the same form
+     * read as one form that half-works.
+     */
     function CredentialEditor(props) {
       var ref = typeof props.reference === 'string' ? props.reference : '';
       var valid = /^[A-Za-z_][A-Za-z0-9_]*$/.test(ref);
-      var secretState = useState('');
-      var secret = secretState[0], setSecret = secretState[1];
+      var value = typeof props.value === 'string' ? props.value : '';
       var statusState = useState(null);
       var status = statusState[0], setStatus = statusState[1];
       var busyState = useState(false);
@@ -1313,26 +1421,26 @@ window.__ModuleLoader__.load({
       var error = errorState[0], setError = errorState[1];
       var refreshState = useState(0);
       var refresh = refreshState[0], setRefresh = refreshState[1];
+      // A successful global Save bumps this so every editor re-describes: the
+      // credential the user just saved is exactly the one whose status line
+      // must stop saying "not configured".
+      var refreshToken = typeof props.refreshToken === 'number' ? props.refreshToken : 0;
       var generation = useRef(0);
       useEffect(function () {
         var current = ++generation.current;
-        setSecret(''); setStatus(null); setError(null); setBusy(false);
+        setStatus(null); setError(null); setBusy(false);
         if (valid) request(CREDENTIAL_ROUTE, { method: 'POST', body: { action: 'describe', ref: ref } }).then(function (result) {
           if (generation.current !== current) return;
           if (result.ok && isRecord(result.payload) && isRecord(result.payload.info)) setStatus(result.payload.info);
           else setError(credentialError(result.payload));
         }, function () { if (generation.current === current) setError('credential-operation-failed'); });
         return function () { generation.current += 1; };
-      }, [ref, refresh]);
+      }, [ref, refresh, refreshToken]);
       function act(action) {
         if (!valid || busy) return;
         var current = generation.current;
-        var body = { action: action, ref: ref };
-        if (action === 'set') body.value = secret;
         setBusy(true); setError(null);
-        // Clear the input immediately; no error message or draft retains the value.
-        setSecret('');
-        request(CREDENTIAL_ROUTE, { method: 'POST', body: body }).then(function (result) {
+        request(CREDENTIAL_ROUTE, { method: 'POST', body: { action: action, ref: ref } }).then(function (result) {
           if (generation.current !== current) return;
           setBusy(false);
           if (result.ok && isRecord(result.payload) && isRecord(result.payload.info)) setStatus(result.payload.info);
@@ -1345,27 +1453,205 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'ms-field ms-field-wide' },
         h('label', { className: 'ms-label' }, t('API key'),
           h('input', { className: 'ms-input', type: 'password', autoComplete: 'new-password',
-            value: secret, disabled: !valid || busy || (status !== null && status.writable === false),
+            value: value, disabled: !valid || busy || (status !== null && status.writable === false),
             placeholder: t('Enter a new key'), 'aria-label': t('API key'),
-            onChange: function (event) { setSecret(event.target.value); } })),
+            onChange: function (event) { if (typeof props.onChange === 'function') props.onChange(event.target.value); } })),
         h('div', { className: 'ms-inline' },
-          h(Button, { disabled: !valid || busy || secret === '' || status === null || status.writable === false,
-            onClick: function () { act('set'); } }, t(status && status.configured ? 'Update credential' : 'Save credential')),
           h(Button, { variant: 'danger', disabled: !valid || busy || !status || !status.configured || status.writable === false,
             onClick: function () { act('unset'); } }, t('Remove credential')),
-          error && valid ? h(Button, { onClick: function () { setRefresh(function (value) { return value + 1; }); } }, t('Retry status')) : null,
+          error && valid ? h(Button, { onClick: function () { setRefresh(function (v) { return v + 1; }); } }, t('Retry status')) : null,
           h('span', { className: 'ms-note', role: 'status', 'aria-live': 'polite' },
             !valid ? t('Enter a valid credential reference first.') : busy ? t('Saving…') : status === null ? t(error ? 'Credential status unavailable' : 'Checking credential…')
               : t(status.configured ? 'Credential configured' : 'No credential configured'),
             status && status.source ? ' · ' + t('Source') + ': ' + status.source : '',
             status && status.writable === false ? ' · ' + t('Read only') : '')),
-        h('span', { className: 'ms-note' }, t('Credentials are saved separately and immediately. Save the provider draft to use this reference.'), ' ', t('Environment credentials can remain available after removing the stored value.')),
+        h('span', { className: 'ms-note' }, t('The api key is written to the Harness credential store when Save is pressed; models.json keeps only the reference.'), ' ', t('Environment credentials can remain available after removing the stored value.')),
         error ? h('div', { className: 'ms-banner ms-banner-error', role: 'alert' }, t(error)) : null);
     }
     function credentialError(payload) {
       var code = isRecord(payload) ? payload.code : '';
       return ['invalid-credential-request', 'invalid-credential-value', 'credentials-unavailable'].indexOf(code) !== -1
         ? code : 'credential-operation-failed';
+    }
+
+    /** The host's own words for a refused model fetch, as its error code. */
+    function upstreamError(payload) {
+      var code = isRecord(payload) && typeof payload.code === 'string' ? payload.code : '';
+      return Object.hasOwn(UPSTREAM_ERROR_KEYS, code) ? code : 'upstream-invalid-response';
+    }
+
+    // A fetch error renders as a localized sentence keyed by the host's code,
+    // with the host's message as a small mono detail after it. The code is the
+    // contract, so an unrecognized one still reads as a refusal this UI can
+    // phrase.
+    var UPSTREAM_ERROR_KEYS = {
+      'invalid-upstream-request': true,
+      'missing-upstream-base-url': true,
+      'missing-credential': true,
+      'upstream-unauthorized': true,
+      'upstream-not-found': true,
+      'upstream-http-error': true,
+      'upstream-unreachable': true,
+      'upstream-timeout': true,
+      'upstream-invalid-response': true,
+    };
+
+    /**
+     * The inline "fetch upstream models" picker inside one provider card.
+     *
+     * Self-contained on purpose: the panel's hooks are replayed positionally by
+     * this repository's tests, so a feature that needs state of its own keeps it
+     * here rather than widening the panel's hook list. Everything the fetch needs
+     * arrives as props — the provider id for the pi-ai base-url fallback, the
+     * section's own endpoint fields, and the api protocol the check reply already
+     * resolved for this provider when the section leaves it on auto.
+     */
+    function UpstreamModelPicker(props) {
+      var openState = useState(false);
+      var open = openState[0];
+      var setOpen = openState[1];
+      var busyState = useState(false);
+      var busy = busyState[0];
+      var setBusy = busyState[1];
+      var failureState = useState(null);
+      var failure = failureState[0];
+      var setFailure = failureState[1];
+      var resultState = useState(null);
+      var result = resultState[0];
+      var setResult = resultState[1];
+      var queryState = useState('');
+      var query = queryState[0];
+      var setQuery = queryState[1];
+      var selectedState = useState(null);
+      var selected = selectedState[0];
+      var setSelected = selectedState[1];
+
+      var existing = {};
+      asArray(props.existing).forEach(function (id) {
+        if (typeof id === 'string') existing[id] = true;
+      });
+
+      function select(ids) {
+        var next = {};
+        ids.forEach(function (id) { next[id] = true; });
+        setSelected(next);
+      }
+
+      function load() {
+        setOpen(true);
+        setBusy(true);
+        setFailure(null);
+        request(UPSTREAM_MODELS_ROUTE, { method: 'POST', body: {
+          provider: props.providerId,
+          api: isRecord(props.section) && typeof props.section.api === 'string' && props.section.api !== ''
+            ? props.section.api
+            : (typeof props.apiFallback === 'string' && props.apiFallback !== '' ? props.apiFallback : undefined),
+          baseURL: isRecord(props.section) && typeof props.section.baseURL === 'string' ? props.section.baseURL : undefined,
+          apiKeyEnv: isRecord(props.section) && typeof props.section.apiKeyEnv === 'string' ? props.section.apiKeyEnv : undefined,
+          // Only a plain string dictionary is forwarded: a malformed `headers`
+          // value is already a compiler diagnostic on this provider, and sending
+          // it would only turn that into a less readable fetch error here.
+          headers: isRecord(props.section) && isRecord(props.section.headers) ? props.section.headers : undefined,
+        } }).then(function (response) {
+          setBusy(false);
+          if (response.ok && isRecord(response.payload) && response.payload.ok === true && Array.isArray(response.payload.models)) {
+            setResult({ models: response.payload.models, url: typeof response.payload.url === 'string' ? response.payload.url : '' });
+            // Fetched ids start selected, minus the ones the draft already has.
+            select(response.payload.models.filter(function (model) { return existing[model.id] !== true; }).map(function (model) { return model.id; }));
+            return;
+          }
+          setFailure({ code: upstreamError(response.payload), detail: messageOf(response.payload, '') });
+        }, function () {
+          setBusy(false);
+          setFailure({ code: 'upstream-unreachable', detail: '' });
+        });
+      }
+
+      if (!open) {
+        return h('div', { className: 'ms-inline' },
+          h(Button, { onClick: load, disabled: busy === true }, t('Fetch upstream models')));
+      }
+
+      var models = result === null ? [] : result.models;
+      var text = query.trim().toLowerCase();
+      var rows = models.filter(function (model) {
+        if (existing[model.id] === true) return true;
+        if (text === '') return true;
+        return (typeof model.id === 'string' && model.id.toLowerCase().includes(text))
+          || (typeof model.name === 'string' && model.name.toLowerCase().includes(text));
+      });
+      var newIds = models.filter(function (model) { return existing[model.id] !== true; }).map(function (model) { return model.id; });
+      var chosen = 0;
+      models.forEach(function (model) {
+        if (selected !== null && selected[model.id] === true && existing[model.id] !== true) chosen += 1;
+      });
+
+      return h('div', { className: 'ms-upstream' },
+        h('div', { className: 'ms-upstream-head' },
+          h(Button, { onClick: load, disabled: busy === true }, busy ? t('Fetching models…') : t('Refresh')),
+          h('input', {
+            className: 'ms-input', type: 'search', value: query,
+            placeholder: t('Search models'), 'aria-label': t('Search models'),
+            onChange: function (event) { setQuery(event.target.value); },
+          }),
+          h(Button, { onClick: function () { setOpen(false); } }, t('Close')),
+          result !== null ? h('span', { className: 'ms-note' },
+            result.url !== '' ? t('Fetched from ') + result.url + ' · ' : '',
+            models.length + t(' models found')) : null),
+        busy && result === null ? h('span', { className: 'ms-note', role: 'status' }, t('Fetching models…')) : null,
+        failure !== null
+          ? h('div', { className: 'ms-banner ms-banner-error', role: 'alert' },
+              t(failure.code),
+              failure.detail !== '' ? h('div', { className: 'ms-mono', style: { fontWeight: 400 } }, failure.detail) : null)
+          : null,
+        !busy && result !== null && models.length === 0
+          ? h('span', { className: 'ms-note', role: 'status' }, t('No models came back from the upstream endpoint.'))
+          : null,
+        result !== null && rows.length === 0 && models.length > 0
+          ? h('span', { className: 'ms-note', role: 'status' }, t('No models match this search.'))
+          : null,
+        result === null ? null : h('div', { className: 'ms-upstream-list' }, rows.map(function (model) {
+          var added = existing[model.id] === true;
+          return h('label', { key: model.id, className: 'ms-upstream-row' + (model.name ? ' has-name' : '') },
+            h('input', {
+              type: 'checkbox',
+              checked: added || (selected !== null && selected[model.id] === true),
+              disabled: added,
+              title: added ? t('already added') : undefined,
+              onChange: function (event) {
+                if (selected === null) { select([model.id]); return; }
+                var next = {};
+                Object.keys(selected).forEach(function (id) { next[id] = selected[id]; });
+                if (event.target.checked) next[model.id] = true;
+                else delete next[model.id];
+                setSelected(next);
+              },
+            }),
+            h('span', { className: 'ms-mono', title: model.id }, model.id),
+            typeof model.name === 'string' && model.name !== '' && model.name !== model.id
+              ? h('span', { className: 'ms-upstream-name' }, model.name)
+              : null,
+            added ? h('span', { className: 'ms-upstream-added' }, t('already added')) : null);
+        })),
+        result === null ? null : h('div', { className: 'ms-upstream-foot' },
+          h(Button, { onClick: function () { select(newIds); } }, t('Select all new')),
+          h(Button, { onClick: function () { select([]); } }, t('Clear selection')),
+          h('span', { className: 'ms-grow' }),
+          h(Button, {
+            variant: 'primary',
+            disabled: chosen === 0,
+            onClick: function () {
+              var ids = models.filter(function (model) {
+                return existing[model.id] !== true && selected !== null && selected[model.id] === true;
+              }).map(function (model) { return model.id; });
+              if (ids.length === 0) return;
+              props.onAdd(ids);
+              // Those ids are now in the draft, so they move from selectable to
+              // marked-already; the list itself stays for a second look.
+              ids.forEach(function (id) { existing[id] = true; });
+              select([]);
+            },
+          }, t('Add selected') + ' (' + chosen + ')')));
     }
 
     /** The provider's own fields: identity, credential, protocol, endpoint. */
@@ -1484,7 +1770,13 @@ window.__ModuleLoader__.load({
             onReset: function () { props.update(function (s) { delete s.apiKeyEnv; return s; }); },
             onChange: function (value) { props.update(function (s) { return setField(s, 'apiKeyEnv', value); }); },
           }),
-        h(CredentialEditor, { key: section.apiKeyEnv || '', reference: section.apiKeyEnv })),
+        h(CredentialEditor, {
+          key: section.apiKeyEnv || '',
+          reference: section.apiKeyEnv,
+          value: isRecord(props.pendingKeys) ? props.pendingKeys[props.providerId] : undefined,
+          onChange: function (value) { props.setPendingKey(props.providerId, value); },
+          refreshToken: typeof props.credentialRefresh === 'number' ? props.credentialRefresh : 0,
+        })),
         h(AdvancedJson, {
           label: t("Advanced provider fields"),
           value: extras,
@@ -1984,6 +2276,19 @@ window.__ModuleLoader__.load({
       var searchState = useState('');
       var search = searchState[0];
       var setSearch = searchState[1];
+      // Typed api keys, keyed by provider id. Kept out of the draft on purpose:
+      // a secret belongs in the credential store, never in the document the
+      // draft is a copy of — and never in a validate or save payload, which are
+      // both just the draft serialized. Only the final credential writes carry
+      // the values, and they are posted by `save` itself.
+      var pendingKeysState = useState({});
+      var pendingKeys = pendingKeysState[0];
+      var setPendingKeys = pendingKeysState[1];
+      // Bumped after the credential writes of a save succeed, so every
+      // credential editor re-describes its reference.
+      var credentialRefreshState = useState(0);
+      var credentialRefresh = credentialRefreshState[0];
+      var setCredentialRefresh = credentialRefreshState[1];
 
       /**
        * Adopt a snapshot from the host.
@@ -2046,7 +2351,10 @@ window.__ModuleLoader__.load({
         return function () { live = false; };
       }, []);
 
-      var dirty = dirtyOf(snapshot, draft);
+      // Dirty includes the pending keys: they are unsaved state exactly like a
+      // draft edit, and leaving this page with one typed must warn the same way.
+      var keysPending = Object.keys(pendingKeys).some(function (id) { return typeof pendingKeys[id] === 'string' && pendingKeys[id] !== ''; });
+      var dirty = dirtyOf(snapshot, draft) || keysPending;
       var draftKey = draft === null ? '' : JSON.stringify(draft);
 
       useEffect(function () {
@@ -2171,14 +2479,87 @@ window.__ModuleLoader__.load({
         }, function () { return null; });
       }
 
+      /**
+       * The panel's one save. Two halves, in the order that cannot leave the
+       * document naming a credential the store does not hold: the pending api
+       * keys are written first, and the document only afterwards. A failed
+       * credential write stops the whole save — the file must not gain a
+       * reference whose value was never stored — and a revision conflict on the
+       * document half leaves the conflict flow exactly as it was, because the
+       * keys are already in the store and re-saving resolves it.
+       *
+       * The secret values travel only in these credential requests: never into
+       * the draft, a validate or save payload, a URL, or an error message.
+       */
       function save(overrideRevision) {
         if (draft === null) return;
         // Captured now, so the response can tell whether the user typed while it
         // was in flight. The controls are not disabled during a save, so they can.
         var submitted = clone(draft);
+        // Whether the *document* changed, as opposed to the pending keys: the
+        // save route is skipped when it did not, because there is nothing to
+        // fence or re-apply.
+        var documentDirty = dirtyOf(snapshot, draft);
         setBusy(true);
         setMessage(null);
         setConflict(null);
+        writePendingKeys(submitted).then(function (outcome) {
+          if (outcome.failed !== null) {
+            // Stop before the document: a reference without its value would
+            // break the provider on the next request.
+            setBusy(false);
+            setMessage({ kind: 'error', text: t('Save could not write one of the credentials; the document was not saved.'), detail: outcome.failed });
+            return;
+          }
+          var wrote = outcome.wrote;
+          // The keys are in the store now, whatever happens to the document
+          // below: they stop being pending here, so Discard can never claim to
+          // drop a key that is in fact stored. A staged key whose provider is
+          // gone (an external reload replaced the draft) has nowhere to be
+          // written, so it is dropped too rather than wedging the panel dirty.
+          if (wrote || keysPending) clearPendingKeys();
+          if (!documentDirty) {
+            // Only keys were pending. The document is untouched, so the save
+            // route is skipped — there is nothing to fence or re-apply.
+            setBusy(false);
+            if (wrote) setMessage({ kind: 'ok', text: 'Credential saved.' });
+            return;
+          }
+          saveDocument(submitted, overrideRevision);
+        });
+      }
+
+      /** POST one credential at a time, sequentially, never logging the value. */
+      function writePendingKeys(submitted) {
+        var ids = Object.keys(pendingKeys).filter(function (providerId) {
+          if (typeof pendingKeys[providerId] !== 'string' || pendingKeys[providerId] === '') return false;
+          // The provider must still exist and name a valid reference: a key typed
+          // against a provider since deleted, or whose reference was cleared, is
+          // not something the store can file.
+          var section = isRecord(submitted.providers) ? submitted.providers[providerId] : undefined;
+          return isRecord(section) && typeof section.apiKeyEnv === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(section.apiKeyEnv);
+        });
+        var wrote = false;
+        var index = 0;
+        function step() {
+          if (index === ids.length) return Promise.resolve({ failed: null, wrote: wrote });
+          var providerId = ids[index];
+          index += 1;
+          wrote = true;
+          return request(CREDENTIAL_ROUTE, { method: 'POST', body: {
+            action: 'set', ref: submitted.providers[providerId].apiKeyEnv, value: pendingKeys[providerId],
+          } }).then(function (result) {
+            if (!result.ok) return { failed: messageOf(result.payload, credentialError(result.payload)), wrote: wrote };
+            return step();
+          }, function (error) {
+            return { failed: String(error && error.message ? error.message : error), wrote: wrote };
+          });
+        }
+        return step();
+      }
+
+      /** The document half of a save, after the keys are in the store. */
+      function saveDocument(submitted, overrideRevision) {
         request(SAVE_ROUTE, {
           method: 'POST',
           body: { revision: overrideRevision === undefined ? snapshot.revision : overrideRevision, document: submitted },
@@ -2203,6 +2584,12 @@ window.__ModuleLoader__.load({
           setBusy(false);
           setMessage({ kind: 'error', text: String(error && error.message ? error.message : error) });
         });
+      }
+
+      /** Empty the pending-key table and tell the credential editors to re-describe. */
+      function clearPendingKeys() {
+        setPendingKeys({});
+        setCredentialRefresh(function (value) { return value + 1; });
       }
 
       function reload() {
@@ -2235,6 +2622,46 @@ window.__ModuleLoader__.load({
           var next = {};
           Object.keys(current).forEach(function (id) { next[id] = current[id]; });
           next[key] = current[key] === true ? false : true;
+          return next;
+        });
+      }
+
+      /** Stage one provider's typed api key; an empty string unstages it. */
+      function setPendingKey(providerId, value) {
+        setPendingKeys(function (current) {
+          var next = {};
+          Object.keys(current).forEach(function (id) { next[id] = current[id]; });
+          next[providerId] = value;
+          return next;
+        });
+      }
+
+      /**
+       * Carry a staged key across a provider rename.
+       *
+       * Pending keys are filed by provider id, so a rename that only rewrites the
+       * document key would strand the value under an id that no longer exists: the
+       * panel would stay dirty forever and Save would have nothing to write it to.
+       */
+      function movePendingKey(from, to) {
+        if (from === to) return;
+        setPendingKeys(function (current) {
+          if (!Object.hasOwn(current, from)) return current;
+          var next = {};
+          Object.keys(current).forEach(function (id) {
+            if (id !== from) next[id] = current[id];
+          });
+          next[to] = current[from];
+          return next;
+        });
+      }
+
+      /** Drop a staged key whose provider was deleted; there is nothing left to store it against. */
+      function dropPendingKey(providerId) {
+        setPendingKeys(function (current) {
+          if (!Object.hasOwn(current, providerId)) return current;
+          var next = {};
+          Object.keys(current).forEach(function (id) { if (id !== providerId) next[id] = current[id]; });
           return next;
         });
       }
@@ -2303,6 +2730,8 @@ window.__ModuleLoader__.load({
             onClick: function () {
               if (!window.confirm(t('Discard unsaved changes?'))) return;
               setDraft(clone(snapshot.document)); setCheck(null); setMessage(null); setConflict(null);
+              // Typed keys are as unsaved as the draft: discarding drops both.
+              setPendingKeys({});
             },
             disabled: !dirty || busy,
           }, t("Discard")),
@@ -2310,7 +2739,7 @@ window.__ModuleLoader__.load({
             variant: 'primary',
             onClick: function () { save(undefined); },
             disabled: !dirty || busy || errorCount > 0,
-            title: errorCount > 0 ? t("Fix the reported errors first") : t("Write the document and update the live routes"),
+            title: errorCount > 0 ? t("Fix the reported errors first") : t("Save the document, write any typed API keys, and update the live routes"),
           }, busy ? t("Saving…") : t("Save"))));
 
       if (!open) return h('div', { className: 'ms-panel' }, header);
@@ -2352,7 +2781,16 @@ window.__ModuleLoader__.load({
           rows.push(h('div', {
             key: 'message',
             className: 'ms-banner ms-banner-' + (message.kind === 'ok' ? 'ok' : 'error'),
-          }, message.rename ? renameConflict(message.rename.kind, message.rename.from, message.rename.to) : message.prefix ? t(message.prefix) + t(message.detail) : t(message.text)));
+          },
+            message.rename ? renameConflict(message.rename.kind, message.rename.from, message.rename.to)
+              : message.prefix ? t(message.prefix) + t(message.detail) : t(message.text),
+            // A host message rides under the localized sentence as a mono detail
+            // whenever one was attached — the credential-write refusal is the
+            // case that needs it, and the save outcomes above keep theirs.
+            message.rename === undefined && message.prefix === undefined
+              && typeof message.detail === 'string' && message.detail !== ''
+              ? h('div', { className: 'ms-mono', style: { fontWeight: 400 } }, message.detail)
+              : null));
         }
         return rows;
       }
@@ -2443,7 +2881,10 @@ window.__ModuleLoader__.load({
               variant: 'danger',
               icon: true,
               title: t("Delete this provider and its models"),
-              onClick: function () { updateDraft(removeProvider(draft, providerId)); },
+              onClick: function () {
+                dropPendingKey(providerId);
+                updateDraft(removeProvider(draft, providerId));
+              },
             }, h(Icon, { name: 'trash' }))),
           expanded ? h(ProviderFields, {
             providerId: providerId,
@@ -2452,6 +2893,9 @@ window.__ModuleLoader__.load({
             apiSource: isRecord(check) && check.ok === true && isRecord(check.apiSources)
               ? check.apiSources[providerId]
               : undefined,
+            pendingKeys: pendingKeys,
+            setPendingKey: setPendingKey,
+            credentialRefresh: credentialRefresh,
             update: function (mutate) { updateDraft(mutateProvider(draft, providerId, mutate)); },
             rename: function (next) {
               // A rename rewrites one key: a target that is already taken would
@@ -2462,6 +2906,7 @@ window.__ModuleLoader__.load({
                 return;
               }
               updateDraft(renameProvider(draft, providerId, next));
+              movePendingKey(providerId, next);
             },
           }) : null,
           expanded ? visibleModels.map(function (modelId) {
@@ -2544,7 +2989,20 @@ window.__ModuleLoader__.load({
                 disabled: (newModel[providerId] || '').trim() === '' || modelIssue !== null,
                 onClick: addModel,
               }, t("Add model")),
-              modelIssue ? h('span', { id: 'ms-model-error-' + providerId, className: 'ms-diag-error', role: 'status' }, t(modelIssue)) : null)) : null);
+              modelIssue ? h('span', { id: 'ms-model-error-' + providerId, className: 'ms-diag-error', role: 'status' }, t(modelIssue)) : null),
+            // The upstream picker sits directly under the add row: fetching the
+            // endpoint's own model list is the other half of “add a model”, so it
+            // belongs where the typing happens, not behind a disclosure.
+            h(UpstreamModelPicker, {
+              providerId: providerId,
+              section: section,
+              apiFallback: isRecord(check) && check.ok === true && isRecord(check.apiSources)
+                && isRecord(check.apiSources[providerId]) && typeof check.apiSources[providerId].api === 'string'
+                ? check.apiSources[providerId].api
+                : undefined,
+              existing: modelIds,
+              onAdd: function (ids) { updateDraft(addModelEntries(draft, providerId, ids)); },
+            })) : null);
       }
 
       return h('div', { className: 'ms-panel' },
@@ -2630,6 +3088,7 @@ window.__ModuleLoader__.load({
     exports.__internals = {
       LocalizedPanel: LocalizedPanel,
       CredentialEditor: CredentialEditor,
+      UpstreamModelPicker: UpstreamModelPicker,
       credentialRef: credentialRef,
       idIssue: idIssue,
       credentialError: credentialError,
@@ -2642,6 +3101,7 @@ window.__ModuleLoader__.load({
       renameProvider: renameProvider,
       mutateProvider: mutateProvider,
       addModel: addModelEntry,
+      addModels: addModelEntries,
       removeModel: removeModel,
       renameModel: renameModel,
       mutateModel: mutateModel,

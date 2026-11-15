@@ -175,9 +175,9 @@ for (const options of [{ namespacePresent: false }, { noSettings: true }]) {
 
 test('only guarded editor routes are registered and private routes never alter native settings', async (t) => {
   const host = await mount(t);
-  assert.equal(host.routes.size, 12);
+  assert.equal(host.routes.size, 14);
   for (const prefix of ['dsh-oh-my-model', 'model-split']) {
-    for (const suffix of ['describe', 'catalog', 'validate', 'save', 'reload', 'credential']) {
+    for (const suffix of ['describe', 'catalog', 'validate', 'save', 'reload', 'credential', 'models']) {
       assert.ok(host.routes.has(`/${prefix}/${suffix}`));
     }
   }
@@ -367,7 +367,7 @@ test('a late settings service may migrate exact old entries without being requir
 test('all editor routes authenticate before reading bodies or touching files', async (t) => {
   const host = await mount(t);
   for (const prefix of ['dsh-oh-my-model', 'model-split']) {
-    for (const suffix of ['describe', 'catalog', 'validate', 'save', 'reload', 'credential']) {
+    for (const suffix of ['describe', 'catalog', 'validate', 'save', 'reload', 'credential', 'models']) {
       assert.equal((await host.call(suffix, { prefix, headers: {}, body: '{bad' })).status, 401);
       assert.equal((await host.call(suffix, { prefix, headers: { ...AUTH, 'sec-fetch-site': 'cross-site' } })).status, 403);
       assert.equal((await host.call(suffix, { prefix, headers: { ...AUTH, origin: 'http://foreign.invalid' } })).status, 403);
@@ -427,6 +427,70 @@ test('credential endpoint stores secrets separately and reports fallback after r
   assert.deepEqual(removed.json().info, { configured: true, writable: true, source: 'environment' });
   assert.equal(await readFile(host.path, 'utf8'), before);
   assert.equal((await call({ action: 'set', ref: 'bad/ref', value: 'private' })).status, 400);
+});
+
+// --- upstream model discovery ----------------------------------------------
+
+/** Run a stub as the global fetch for exactly one call, restoring it after. */
+async function withFetch(stub, body) {
+  const original = globalThis.fetch;
+  globalThis.fetch = stub;
+  try {
+    return await body();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+const discoverModels = (host, body) => host.call('models', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
+
+test('the models route fetches the derived endpoint and never echoes the credential', async (t) => {
+  const credentials = { async resolve(ref) { return ref === 'GATEWAY_API_KEY' ? { value: 'host-fixture-secret' } : undefined; } };
+  const host = await mount(t, { credentials });
+  const seen = [];
+  const response = await withFetch(async (url, init) => {
+    seen.push({ url, init });
+    return {
+      ok: true, status: 200, headers: { get: () => undefined },
+      json: async () => ({ data: [{ id: 'gpt-6', name: 'GPT 6' }, { id: 'gpt-6-mini' }, 'gpt-6-nano'] }),
+    };
+  }, () => discoverModels(host, {
+    provider: 'gateway', api: 'openai-responses', baseURL: 'https://gateway.invalid/v1', apiKeyEnv: 'GATEWAY_API_KEY',
+  }));
+  assert.equal(response.status, 200);
+  const body = response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.url, 'https://gateway.invalid/v1/models');
+  assert.equal(body.count, 3);
+  assert.deepEqual(body.models, [{ id: 'gpt-6', name: 'GPT 6' }, { id: 'gpt-6-mini' }, { id: 'gpt-6-nano' }]);
+  assert.equal(seen.length, 1, 'the route makes exactly one upstream request, because refreshCatalog is off');
+  assert.equal(seen[0].url, 'https://gateway.invalid/v1/models');
+  assert.equal(seen[0].init.headers.authorization, 'Bearer host-fixture-secret');
+  assert.equal(seen[0].init.redirect, 'follow');
+  assert.equal(response.text.includes('host-fixture-secret'), false, 'the key never crosses back to the page');
+});
+
+test('the models route reports a missing base URL and an upstream rejection as documented', async (t) => {
+  const credentials = { async resolve(ref) { return ref === 'GATEWAY_API_KEY' ? { value: 'host-fixture-secret' } : undefined; } };
+  const host = await mount(t, { credentials });
+
+  const missing = await withFetch(async () => { throw new Error('no request may be made without a base URL'); },
+    () => discoverModels(host, { provider: 'not-a-builtin-provider', api: 'openai-completions' }));
+  assert.equal(missing.status, 400);
+  assert.equal(missing.json().ok, false);
+  assert.equal(missing.json().code, 'missing-upstream-base-url');
+
+  const rejected = await withFetch(async () => ({
+    ok: false, status: 401, headers: { get: () => undefined }, json: async () => ({ error: 'bad key' }),
+  }), () => discoverModels(host, { api: 'anthropic-messages', baseURL: 'https://api.anthropic.com', apiKeyEnv: 'GATEWAY_API_KEY' }));
+  assert.equal(rejected.status, 502);
+  assert.equal(rejected.json().code, 'upstream-unauthorized');
+  assert.equal(rejected.text.includes('host-fixture-secret'), false, 'an error reply never carries the key either');
+
+  // The URL is validated before any request is attempted, so no fetch is needed.
+  const invalid = await discoverModels(host, { baseURL: 'ftp://gateway.invalid/v1' });
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.json().code, 'invalid-upstream-request');
 });
 
 test('catalog and describe keep the editor response contract', async (t) => {

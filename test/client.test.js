@@ -121,6 +121,18 @@ function settle() {
   return new Promise((resolve) => { setTimeout(resolve, 0); });
 }
 
+/**
+ * A save is a chain — credential writes, then the document, then the applied
+ * re-read — so one macrotask is not always enough for the last link.
+ */
+function settleAll(times = 6) {
+  let remaining = times;
+  return new Promise((resolve) => {
+    function step() { if (remaining-- === 0) resolve(); else setTimeout(step, 0); }
+    step();
+  });
+}
+
 /** Every class name rendered, split into tokens. */
 function classesRendered(node, found = []) {
   if (node === null || typeof node !== 'object') return found;
@@ -213,6 +225,8 @@ function panelState(overrides = {}) {
     newProvider: '',
     newModel: {},
     search: '',
+    pendingKeys: {},
+    credentialRefresh: 0,
     ...overrides,
   };
 }
@@ -667,6 +681,343 @@ test('a save that has not settled says so instead of claiming the routes are liv
   const text = textRendered(panel.render()).join(' | ');
   assert.match(text, /applying…/, 'the header carries the pending state too');
 });
+
+//#region global save with credentials
+// The panel owns the typed api keys, so a save has two halves: the credential
+// writes first, then the revision-fenced document replacement.
+const KEYED_DOCUMENT = {
+  version: 1,
+  providers: { gateway: { baseURL: 'https://x/v1', apiKeyEnv: 'GATEWAY_API_KEY', models: { base: {} } } },
+};
+
+const keySnapshot = (document = KEYED_DOCUMENT) => ({
+  path: '/tmp/models.json', revision: 'abc', present: true, error: null,
+  document, effective: {}, diagnostics: [], applied: { state: 'applied', message: null },
+});
+
+test('a save with a pending key writes the credential first, then the document, and never leaks the secret', async () => {
+  const calls = [];
+  const draft = structuredClone(KEYED_DOCUMENT);
+  draft.providers.gateway.displayName = 'Drafted';
+  const panel = mountPanel({ draft, snapshot: keySnapshot(), pendingKeys: { gateway: 'sekrit-value' } }, async (url, init) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, body: init.body === undefined ? undefined : JSON.parse(init.body) });
+    if (path === '/dsh-oh-my-model/credential') return { ok: true, status: 200, json: async () => ({ ok: true, info: { configured: true, writable: true } }) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, snapshot: keySnapshot() }) };
+  });
+  const save = findAll(panel.render(), (node) => node.type === 'button' && textOf(node) === 'Save')[0];
+  assert.equal(save.props.disabled, false, 'the pending key makes the panel dirty');
+  save.props.onClick({ stopPropagation() {} });
+  await settleAll();
+
+  // Credential first, then the save route (and its applied re-read).
+  assert.deepEqual(calls.map((call) => call.path).slice(0, 2), ['/dsh-oh-my-model/credential', '/dsh-oh-my-model/save']);
+  assert.deepEqual(calls[0].body, { action: 'set', ref: 'GATEWAY_API_KEY', value: 'sekrit-value' });
+  // The secret appears only in that one request.
+  const wire = JSON.stringify(calls);
+  assert.equal((wire.match(/sekrit-value/g) ?? []).length, 1, 'the secret rides exactly one request');
+  assert.equal(JSON.stringify(calls[1].body).includes('sekrit-value'), false, 'never in the document payload');
+  assert.deepEqual(panel.values.pendingKeys, {}, 'a successful save clears the pending keys');
+  assert.equal(panel.values.credentialRefresh, 1, 'and bumps the editors’ refresh token');
+});
+
+test('a save with only a pending key skips the save route and reports success', async () => {
+  const calls = [];
+  const panel = mountPanel({ draft: KEYED_DOCUMENT, snapshot: keySnapshot(), pendingKeys: { gateway: 'sekrit-value' } }, async (url, init) => {
+    calls.push({ path: new URL(url).pathname, body: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, info: { configured: true, writable: true } }) };
+  });
+  buttonByText(panel.render(), 'Save').props.onClick({ stopPropagation() {} });
+  await settleAll();
+  assert.deepEqual(calls.map((call) => call.path), ['/dsh-oh-my-model/credential']);
+  assert.deepEqual(panel.values.pendingKeys, {});
+  assert.equal(panel.values.message.kind, 'ok');
+  assert.match(panel.values.message.text, /Credential saved/);
+  assert.match(textRendered(panel.render()).join(' | '), /Credential saved/);
+});
+
+test('a failed credential write blocks the document save and says so without the secret', async () => {
+  const calls = [];
+  const draft = structuredClone(KEYED_DOCUMENT);
+  draft.providers.gateway.displayName = 'Drafted';
+  const panel = mountPanel({ draft, snapshot: keySnapshot(), pendingKeys: { gateway: 'sekrit-value' } }, async (url, init) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, body: JSON.parse(init.body) });
+    if (path === '/dsh-oh-my-model/credential') return { ok: false, status: 500, json: async () => ({ code: 'credentials-unavailable', message: 'the credentials service is down' }) };
+    return { ok: true, status: 200, json: async () => ({ ok: true, snapshot: keySnapshot() }) };
+  });
+  buttonByText(panel.render(), 'Save').props.onClick({ stopPropagation() {} });
+  await settleAll();
+  assert.deepEqual(calls.map((call) => call.path), ['/dsh-oh-my-model/credential'], 'the save route was never reached');
+  assert.equal(panel.values.busy, false);
+  assert.equal(panel.values.message.kind, 'error');
+  assert.equal(panel.values.message.detail, 'the credentials service is down', 'the host’s message is carried for the detail line');
+  const text = textRendered(panel.render()).join(' | ');
+  assert.match(text, /could not write one of the credentials/);
+  assert.match(text, /the credentials service is down/, 'and rendered as a mono detail');
+  assert.equal(text.includes('sekrit-value'), false, 'the refusal names no secret');
+  assert.deepEqual(panel.values.pendingKeys, { gateway: 'sekrit-value' }, 'the key stays pending for a retry');
+});
+
+test('a stored key stops being pending when the document half conflicts', async () => {
+  const calls = [];
+  const draft = structuredClone(KEYED_DOCUMENT);
+  draft.providers.gateway.displayName = 'Drafted';
+  const panel = mountPanel({ draft, snapshot: keySnapshot(), pendingKeys: { gateway: 'sekrit-value' } }, async (url, init) => {
+    const path = new URL(url).pathname;
+    calls.push({ path, body: JSON.parse(init.body) });
+    if (path === '/dsh-oh-my-model/credential') return { ok: true, status: 200, json: async () => ({ ok: true, info: { configured: true, writable: true } }) };
+    return { ok: false, status: 409, json: async () => ({ code: 'revision-conflict', message: 'changed', snapshot: keySnapshot() }) };
+  });
+  buttonByText(panel.render(), 'Save').props.onClick({ stopPropagation() {} });
+  await settleAll();
+  assert.deepEqual(calls.map((call) => call.path), ['/dsh-oh-my-model/credential', '/dsh-oh-my-model/save']);
+  // The key is in the store, so it is not unsaved state any more — Discard could
+  // not truthfully claim to drop it. The *document* is still unsaved, and the
+  // conflict flow stays the document half's.
+  assert.deepEqual(panel.values.pendingKeys, {});
+  assert.equal(panel.values.credentialRefresh, 1);
+  assert.ok(panel.values.conflict !== null);
+  assert.equal(textRendered(panel.render()).join(' | ').includes('sekrit-value'), false);
+});
+
+test('renaming a provider carries its staged key to the new id', () => {
+  // Pending keys are filed by provider id: a rename that did not move the value
+  // would strand it under an id the document no longer has.
+  const draft = { version: 1, providers: {
+    gateway: { apiKeyEnv: 'GATEWAY_API_KEY', models: {} },
+    spare: { models: {} },
+  } };
+  const panel = mountPanel({
+    draft,
+    snapshot: {
+      path: '/tmp/models.json', revision: 'abc', present: true, error: null,
+      document: draft, effective: {}, diagnostics: [],
+      applied: { state: 'applied', message: null },
+    },
+    openProviders: { gateway: true },
+    pendingKeys: { gateway: 'sekrit-value' },
+  });
+  const [gateway] = findElements(panel.render(), panel.exports.__internals.ProviderFields);
+  gateway.props.rename('renamed');
+  assert.deepEqual(Object.keys(panel.values.draft.providers), ['renamed', 'spare']);
+  assert.deepEqual(panel.values.pendingKeys, { renamed: 'sekrit-value' });
+});
+
+test('deleting a provider drops the key staged for it', () => {
+  const draft = { version: 1, providers: {
+    gateway: { apiKeyEnv: 'GATEWAY_API_KEY', models: {} },
+  } };
+  const panel = mountPanel({
+    draft,
+    snapshot: {
+      path: '/tmp/models.json', revision: 'abc', present: true, error: null,
+      document: draft, effective: {}, diagnostics: [],
+      applied: { state: 'applied', message: null },
+    },
+    openProviders: { gateway: true },
+    pendingKeys: { gateway: 'sekrit-value' },
+  });
+  const remove = findAll(panel.render(), (node) => node.type === 'button' && node.props['aria-label'] === 'Delete this provider and its models')[0];
+  assert.ok(remove !== undefined);
+  remove.props.onClick({ stopPropagation() {} });
+  assert.deepEqual(panel.values.draft.providers, {});
+  assert.deepEqual(panel.values.pendingKeys, {}, 'nothing is left to stage the key against');
+});
+
+test('a staged key whose provider disappeared cannot wedge the panel dirty', async () => {
+  // The unstaged-provider case can only come from an external reload replacing
+  // the draft; Save must not present a key it has nowhere to write forever.
+  const calls = [];
+  const panel = mountPanel({ draft: KEYED_DOCUMENT, snapshot: keySnapshot(), pendingKeys: { deleted: 'sekrit-value' } }, async (url) => {
+    calls.push(new URL(url).pathname);
+    return { ok: true, status: 200, json: async () => ({ ok: true, snapshot: keySnapshot() }) };
+  });
+  assert.equal(buttonByText(panel.render(), 'Save').props.disabled, false, 'the staged key keeps it dirty');
+  buttonByText(panel.render(), 'Save').props.onClick({ stopPropagation() {} });
+  await settleAll();
+  assert.deepEqual(calls, [], 'there is no reference to write it to');
+  assert.deepEqual(panel.values.pendingKeys, {}, 'and it is dropped rather than kept forever');
+  assert.equal(textRendered(panel.render()).join(' | ').includes('unsaved'), false);
+});
+
+test('Discard clears the pending keys along with the draft', () => {
+  const draft = structuredClone(KEYED_DOCUMENT);
+  draft.providers.gateway.displayName = 'Drafted';
+  const panel = mountPanel({ draft, snapshot: keySnapshot(), pendingKeys: { gateway: 'sekrit-value' } }, undefined, false, {
+    confirm: () => true,
+  });
+  assert.equal(panel.values.pendingKeys.gateway, 'sekrit-value');
+  buttonByText(panel.render(), 'Discard').props.onClick({ stopPropagation() {} });
+  assert.deepEqual(panel.values.draft, KEYED_DOCUMENT);
+  assert.deepEqual(panel.values.pendingKeys, {});
+  assert.equal(textRendered(panel.render()).join(' | ').includes('unsaved'), false, 'the dirty chip is gone');
+});
+//#endregion
+
+//#region upstream model picker
+/**
+ * Stateful hooks for one picker. The picker owns its own state so the panel's
+ * positional hook list stays untouched, and this mount replays it the way
+ * mountPanel replays the panel's.
+ */
+function mountPicker(overrides = {}, fetchImpl) {
+  const keys = ['open', 'busy', 'failure', 'result', 'query', 'selected'];
+  const values = { open: false, busy: false, failure: null, result: null, query: '', selected: null, ...overrides };
+  let at = 0;
+  const react = {
+    ...STUB_REACT,
+    useState(initial) {
+      const key = keys[at];
+      at += 1;
+      if (key === undefined) return [typeof initial === 'function' ? initial() : initial, () => {}];
+      return [values[key], (next) => { values[key] = typeof next === 'function' ? next(values[key]) : next; }];
+    },
+  };
+  const { exports } = evaluate(react, fetchImpl);
+  return {
+    exports, values,
+    props: {
+      providerId: 'gateway',
+      section: { api: 'openai-completions', baseURL: 'https://gw.example/v1', apiKeyEnv: 'GATEWAY_API_KEY' },
+      apiFallback: undefined,
+      existing: ['base'],
+      onAdd: () => {},
+    },
+    render(props = {}) {
+      at = 0;
+      return exports.__internals.UpstreamModelPicker({ ...this.props, ...props });
+    },
+  };
+}
+
+test('the provider card offers a fetch button below the add-model row', () => {
+  const { tree } = renderReady();
+  const fetch = findAll(tree, (node) => node.type === 'button' && textOf(node) === 'Fetch upstream models')[0];
+  assert.ok(fetch !== undefined, 'the fetch affordance renders in the provider card');
+  // It sits inside the same card body as the add-model row, after it.
+  const body = findAll(tree, (node) => node.props.className === 'ms-card-body');
+  assert.ok(body.some((card) => {
+    const children = card.children ?? [];
+    const addAt = children.findIndex((child) => String(child.props?.className).includes('ms-add'));
+    const pickAt = children.findIndex((child) => child.type?.name === 'UpstreamModelPicker' || typeof child.type === 'function');
+    return addAt !== -1 && pickAt > addAt;
+  }), 'the picker follows the add-model row inside the card body');
+});
+
+test('fetching posts the section’s endpoint fields and renders the returned models', async () => {
+  const calls = [];
+  const picker = mountPicker({}, async (url, init) => {
+    calls.push({ path: new URL(url).pathname, body: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, url: 'https://gw.example/v1/models', count: 2, models: [
+      { id: 'gpt-5' }, { id: 'gpt-5-mini', name: 'GPT-5 mini' }, { id: 'base' },
+    ] }) };
+  });
+  buttonByText(picker.render(), 'Fetch upstream models').props.onClick({ stopPropagation() {} });
+  await settle();
+  assert.deepEqual(calls, [{
+    path: '/dsh-oh-my-model/models',
+    body: { provider: 'gateway', api: 'openai-completions', baseURL: 'https://gw.example/v1', apiKeyEnv: 'GATEWAY_API_KEY' },
+  }]);
+  const tree = picker.render();
+  const text = textRendered(tree).join(' | ');
+  assert.match(text, /gpt-5/);
+  assert.match(text, /GPT-5 mini/);
+  assert.match(text, /already added/, 'a draft id is marked as such');
+  const boxes = findAll(tree, (node) => node.type === 'input' && node.props.type === 'checkbox');
+  const byId = boxes.filter((box) => box.props.title === 'already added');
+  assert.equal(byId.length, 1, 'exactly the draft id is marked already added');
+  assert.equal(byId[0].props.disabled, true);
+  assert.equal(byId[0].props.checked, true);
+  // Fetched ids start selected, minus the ones the draft already has.
+  assert.deepEqual(picker.values.selected, { 'gpt-5': true, 'gpt-5-mini': true });
+  assert.match(textOf(tree), /Add selected \(2\)/);
+});
+
+test('the api falls back to the check reply’s resolved protocol when the section leaves it on auto', async () => {
+  const calls = [];
+  const picker = mountPicker({}, async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return { ok: true, status: 200, json: async () => ({ ok: true, url: 'https://gw/v1/models', count: 0, models: [] }) };
+  });
+  buttonByText(picker.render({ section: { baseURL: 'https://gw' }, apiFallback: 'openai-responses' }), 'Fetch upstream models')
+    .props.onClick({ stopPropagation() {} });
+  await settle();
+  assert.equal(calls[0].api, 'openai-responses');
+  assert.equal(calls[0].apiKeyEnv, undefined, 'an absent reference is not sent');
+  assert.equal(calls[0].headers, undefined, 'a non-object headers field is not sent');
+});
+
+test('the search filters by id and name, and selection drives the add button', async () => {
+  const added = [];
+  const picker = mountPicker({}, async () => ({ ok: true, status: 200, json: async () => ({ ok: true, url: 'https://gw/v1/models', count: 3, models: [
+    { id: 'gpt-5' }, { id: 'gpt-5-mini', name: 'GPT-5 mini' }, { id: 'claude-x' },
+  ] }) }));
+  picker.props.onAdd = (ids) => added.push(ids);
+  buttonByText(picker.render(), 'Fetch upstream models').props.onClick({ stopPropagation() {} });
+  await settle();
+  let tree = picker.render();
+  const search = (rendered) => findAll(rendered, (node) => node.type === 'input' && node.props.type === 'search')[0];
+  search(tree).props.onChange({ target: { value: 'mini' } });
+  tree = picker.render();
+  // The filter hides non-matching rows; the marked-already row is always kept.
+  const ids = () => findAll(tree, (node) => node.props.className?.split(' ').includes('ms-upstream-row'))
+    .map((row) => textOf(row));
+  assert.deepEqual(ids(), ['gpt-5-mini GPT-5 mini']);
+  assert.equal(textOf(tree).includes('claude-x'), false, 'a non-matching id is hidden');
+  search(tree).props.onChange({ target: { value: 'nothing-matches' } });
+  tree = picker.render();
+  assert.match(textOf(tree), /No models match this search/);
+
+  picker.values.query = '';
+  tree = picker.render();
+  buttonByText(tree, 'Clear selection').props.onClick({ stopPropagation() {} });
+  assert.equal(buttonByText(picker.render(), 'Add selected (0)').props.disabled, true);
+  buttonByText(picker.render(), 'Select all new').props.onClick({ stopPropagation() {} });
+  tree = picker.render();
+  buttonByText(tree, 'Add selected (3)').props.onClick({ stopPropagation() {} });
+  assert.deepEqual(added, [['gpt-5', 'gpt-5-mini', 'claude-x']], 'Add selected hands back the selection in list order');
+});
+
+test('Add selected hands back only the chosen, not-yet-present ids', async () => {
+  const added = [];
+  const picker = mountPicker({}, async () => ({ ok: true, status: 200, json: async () => ({ ok: true, url: 'https://gw/v1/models', count: 3, models: [
+    { id: 'gpt-5' }, { id: 'gpt-5-mini' }, { id: 'base' },
+  ] }) }));
+  picker.props.onAdd = (ids) => added.push(ids);
+  buttonByText(picker.render(), 'Fetch upstream models').props.onClick({ stopPropagation() {} });
+  await settle();
+  const tree = picker.render();
+  // 'base' exists in the draft, so unselecting one of the two new ids must not
+  // resurrect it.
+  const boxes = findAll(tree, (node) => node.type === 'input' && node.props.type === 'checkbox');
+  boxes.filter((box) => box.props.title !== 'already added')[0].props.onChange({ target: { checked: false } });
+  buttonByText(picker.render(), 'Add selected (1)').props.onClick({ stopPropagation() {} });
+  assert.deepEqual(added, [['gpt-5-mini']]);
+});
+
+test('fetch errors render a localized sentence with the host message as detail', async () => {
+  const cases = [
+    ['upstream-unauthorized', /rejected the credential/],
+    ['upstream-timeout', /took too long/],
+  ];
+  for (const [code, pattern] of cases) {
+    const picker = mountPicker({}, async () => ({ ok: false, status: 502, json: async () => ({ ok: false, code, message: code + ' at https://gw/v1/models' }) }));
+    buttonByText(picker.render(), 'Fetch upstream models').props.onClick({ stopPropagation() {} });
+    await settle();
+    const text = textOf(picker.render());
+    assert.match(text, pattern);
+    assert.match(text, new RegExp(code + ' at'), 'the host message is shown as detail');
+  }
+});
+
+test('an empty model list says so rather than rendering an empty box', async () => {
+  const picker = mountPicker({}, async () => ({ ok: true, status: 200, json: async () => ({ ok: true, url: 'https://gw/v1/models', count: 0, models: [] }) }));
+  buttonByText(picker.render(), 'Fetch upstream models').props.onClick({ stopPropagation() {} });
+  await settle();
+  assert.match(textOf(picker.render()), /No models came back from the upstream endpoint/);
+});
+//#endregion
 
 test('a save that the adapter accepted says the routes are live', async () => {
   const draft = { version: 1, providers: { gateway: { models: { base: { inherit: 'openai/gpt-5' } } } } };
@@ -1156,6 +1507,22 @@ test('draft helpers edit models without disturbing their siblings', () => {
   assert.deepEqual(Object.keys(draft.providers.gateway.models), ['quick']);
 });
 
+test('addModels appends in order, skips whitespace and duplicates, and no-ops by identity', () => {
+  const { exports } = loadBundle();
+  const helpers = exports.__internals;
+  let draft = helpers.addProvider(helpers.emptyDocument(), 'gateway');
+  draft = helpers.addModel(draft, 'gateway', 'base');
+
+  const next = helpers.addModels(draft, 'gateway', ['base', 'spa ced', 'two words', 'new-one', 'new-one', 'new-two']);
+  assert.deepEqual(Object.keys(next.providers.gateway.models), ['base', 'new-one', 'new-two'], 'order is preserved, duplicates and whitespace skipped');
+  assert.deepEqual(next.providers.gateway.models['new-one'], {}, 'added entries are empty declarations');
+  assert.equal(helpers.addModels(next, 'gateway', ['base', 'new-one', 'no good']), next, 'nothing to add returns the identical draft');
+  assert.equal(helpers.addModels(next, 'gateway', []), next, 'an empty list is a no-op');
+  assert.equal(helpers.addModels(next, 'missing', ['x']), next, 'an unknown provider is a no-op');
+  // Other provider fields survive the rewrite untouched.
+  assert.equal(next.providers.gateway.apiKeyEnv, draft.providers.gateway.apiKeyEnv);
+});
+
 test('draft helpers refuse a rename onto a key that is already taken', () => {
   const { exports } = loadBundle();
   const helpers = exports.__internals;
@@ -1268,8 +1635,15 @@ test('dirtyOf compares the staged draft against the loaded document', () => {
 //#endregion
 
 
-/** Stateful hooks for a single credential editor, with real effect cleanup. */
-function mountCredential(fetchImpl, reference = 'MODEL_SPLIT_TEST_API_KEY') {
+/**
+ * Stateful hooks for a single credential editor, with real effect cleanup. The
+ * editor is controlled now, so the mount also plays the parent that owns the
+ * typed value: `onChange` records into `typed`, and the next render hands the
+ * last recorded value back as props, the way the panel would.
+ */
+function mountCredential(fetchImpl, reference = 'MODEL_SPLIT_TEST_API_KEY', onChange) {
+  let typed = '';
+  const handleChange = onChange ?? ((value) => { typed = value; });
   const states = [], refs = [], effects = [];
   let stateAt = 0, refAt = 0, effectAt = 0;
   const pending = [];
@@ -1298,13 +1672,14 @@ function mountCredential(fetchImpl, reference = 'MODEL_SPLIT_TEST_API_KEY') {
   const { exports } = evaluate(react, fetchImpl);
   return {
     exports, states,
-    render(nextRef = reference) {
+    render(nextRef = reference, props = {}) {
       reference = nextRef;
       stateAt = refAt = effectAt = 0;
-      const tree = exports.__internals.CredentialEditor({ reference });
+      const tree = exports.__internals.CredentialEditor({ reference, onChange: handleChange, value: typed, refreshToken: 0, ...props });
       pending.splice(0).forEach((run) => run());
       return tree;
     },
+    get typed() { return typed; },
   };
 }
 
@@ -1314,38 +1689,45 @@ function buttonByText(tree, text) {
   return button;
 }
 
-test('credential entry describes, explicitly saves, clears secrets, and removes only the stored value', async () => {
+test('credential entry describes, hands the typed key to the panel, and removes only the stored value', async () => {
   const calls = [];
+  const typed = [];
   const editor = mountCredential(async (url, init) => {
     const body = JSON.parse(init.body);
     calls.push({ path: new URL(url).pathname, body });
     return { ok: true, status: 200, json: async () => ({ ok: true, info: {
-      configured: body.action !== 'describe', writable: true, source: body.action === 'unset' ? 'env' : 'store',
+      configured: body.action === 'unset', writable: true, source: body.action === 'unset' ? 'env' : 'store',
     } }) };
-  });
+  }, 'MODEL_SPLIT_TEST_API_KEY', (value) => typed.push(value));
   editor.render();
   await settle();
+  // The editor has no save action of its own: describe is all it ever asks for.
   assert.deepEqual(calls.map((call) => call.body.action), ['describe']);
+  const editorButtons = () => findAll(editor.render(), (node) => node.type === 'button').map(textOf);
+  assert.equal(editorButtons().includes('Save credential'), false, 'no separate save button');
+  assert.equal(editorButtons().includes('Update credential'), false, 'no separate update button');
   let tree = editor.render();
   findAll(tree, (node) => node.type === 'input' && node.props.type === 'password')[0].props.onChange({ target: { value: 'private-key-value' } });
-  assert.equal(calls.length, 1, 'typing a secret must never save automatically');
-  tree = editor.render();
-  buttonByText(tree, 'Save credential').props.onClick({ stopPropagation() {} });
-  assert.equal(editor.states[0], '', 'the password is immediately cleared after submission');
-  await settle();
-  assert.deepEqual(calls[1], { path: '/dsh-oh-my-model/credential', body: { action: 'set', ref: 'MODEL_SPLIT_TEST_API_KEY', value: 'private-key-value' } });
-  tree = editor.render();
-  assert.match(textOf(tree), /Credential configured/);
+  assert.deepEqual(typed, ['private-key-value'], 'typing hands the value to the panel');
+  assert.equal(calls.length, 1, 'typing a secret must never post it');
+  // The value lives in the panel, so a re-render with it keeps it rather than
+  // clearing it — the old editor wiped the field on every submit.
+  tree = editor.render(undefined, { value: 'private-key-value' });
+  assert.equal(findAll(tree, (node) => node.type === 'input' && node.props.type === 'password')[0].props.value, 'private-key-value', 'the value comes from the panel, which owns it');
+  assert.match(textOf(tree), /No credential configured/, 'the store has nothing yet — only Save writes it');
+  assert.match(textOf(tree), /store/, 'the describe answer names its source');
+  assert.equal(textOf(tree).includes('private-key-value'), false, 'the secret is never rendered as text');
   buttonByText(tree, 'Remove stored credential').props.onClick({ stopPropagation() {} });
   await settle();
   tree = editor.render();
-  assert.deepEqual(calls[2].body, { action: 'unset', ref: 'MODEL_SPLIT_TEST_API_KEY' });
+  assert.deepEqual(calls[1].body, { action: 'unset', ref: 'MODEL_SPLIT_TEST_API_KEY' });
   assert.match(textOf(tree), /Credential configured/, 'environment fallback can still be configured');
   assert.match(textOf(tree), /env/);
   assert.equal(JSON.stringify(editor.states).includes('private-key-value'), false);
+  assert.equal(JSON.stringify(calls).includes('private-key-value'), false, 'the panel-owned secret was never sent');
 });
 
-test('credential reference edits discard typed secrets and ignore stale responses', async () => {
+test('credential reference edits ignore stale responses and invalid references never reach the endpoint', async () => {
   let resolveOld;
   const requests = [];
   const editor = mountCredential((url, init) => {
@@ -1354,13 +1736,12 @@ test('credential reference edits discard typed secrets and ignore stale response
     return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, info: { configured: false, writable: true } }) });
   }, 'OLD_KEY');
   let tree = editor.render();
-  findAll(tree, (node) => node.type === 'input')[0].props.onChange({ target: { value: 'never-move-this-secret' } });
   editor.render('NEW_KEY');
   await settle();
   resolveOld({ ok: true, status: 200, json: async () => ({ ok: true, info: { configured: true, writable: false, source: 'old' } }) });
   await settle();
   tree = editor.render();
-  assert.equal(findAll(tree, (node) => node.type === 'input')[0].props.value, '');
+  assert.equal(findAll(tree, (node) => node.type === 'input')[0].props.value, '', 'the panel owns the value; an unset one stays empty');
   assert.match(textOf(tree), /No credential configured/);
   assert.equal(textOf(tree).includes('old'), false);
   editor.render('invalid-reference');
@@ -1375,7 +1756,8 @@ test('credential failures redact server messages and read-only credentials disab
   assert.equal(textOf(tree).includes('secret-must-not-be-shown'), false);
   const readonly = mountCredential(async () => ({ ok: true, status: 200, json: async () => ({ info: { configured: true, writable: false } }) }));
   readonly.render(); await settle(); tree = readonly.render();
-  assert.equal(buttonByText(tree, 'Update credential').props.disabled, true);
+  const input = findAll(tree, (node) => node.type === 'input' && node.props.type === 'password')[0];
+  assert.equal(input.props.disabled, true, 'a read-only credential cannot be written');
   assert.equal(buttonByText(tree, 'Remove stored credential').props.disabled, true);
 });
 
@@ -1648,6 +2030,17 @@ test('leaving the page prompts only while the draft has unsaved changes', () => 
   panel.render();
   panel.dispose();
   assert.equal(listeners.has('beforeunload'), false);
+});
+
+test('a typed api key alone keeps the page warning and the dirty chip on', () => {
+  const panel = mountPanel({ pendingKeys: { gateway: 'sekrit-value' } }, undefined, false, {
+    addEventListener() {}, removeEventListener() {},
+  });
+  const text = textRendered(panel.render()).join(' | ');
+  assert.match(text, /unsaved/, 'a pending key is unsaved state even with a clean draft');
+  assert.equal(buttonByText(panel.render(), 'Save').props.disabled, false);
+  panel.values.pendingKeys = { gateway: '' };
+  assert.equal(textRendered(panel.render()).join(' | ').includes('unsaved'), false, 'an emptied key stops being pending');
 });
 
 test('manual capability mode removes the source input and edits compat directly without touching request fields', () => {

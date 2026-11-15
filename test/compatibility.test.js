@@ -66,4 +66,7 @@ test('the packed plugin includes every private adapter dependency source', () =>
   assert.ok(manifest.files.includes('custom.js'));
   assert.ok(manifest.files.includes('custom-auth.js'));
   assert.ok(manifest.files.includes('outbound.js'));
+  // Imported by index.js for the editor's upstream-model route, so a missing
+  // files[] entry would ship a host half that cannot load.
+  assert.ok(manifest.files.includes('upstream-models.js'));
 });

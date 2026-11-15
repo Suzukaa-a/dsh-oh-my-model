@@ -10,6 +10,7 @@
     "./document": "./document.js",
     "./catalog": "./catalog.js",
     "./catalog-source": "./catalog-source.js",
+    "./upstream-models": "./upstream-models.js",
     "./managed": "./managed.js",
     "./outbound": "./outbound.js",
     "./package.json": "./package.json",
@@ -30,6 +31,7 @@
     "custom.js",
     "custom-auth.js",
     "credentials.js",
+    "upstream-models.js",
     "prompts.js",
     "locale/*.json",
     "icon.svg",
@@ -44,7 +46,7 @@
   ],
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check core.js && node --check capabilities.js && node --check catalog.js && node --check catalog-source.js && node --check document.js && node --check managed.js && node --check outbound.js && node --check custom.js && node --check custom-auth.js && node --check credentials.js && node --check prompts.js && node --check compaction.js && node --check client.js && node --check tools/verify-document.mjs",
+    "check": "node --check index.js && node --check core.js && node --check capabilities.js && node --check catalog.js && node --check catalog-source.js && node --check upstream-models.js && node --check document.js && node --check managed.js && node --check outbound.js && node --check custom.js && node --check custom-auth.js && node --check credentials.js && node --check prompts.js && node --check compaction.js && node --check client.js && node --check tools/verify-document.mjs",
     "release:check": "npm run check && npm test && npm pack --dry-run",
     "prepublishOnly": "npm run release:check"
   },
