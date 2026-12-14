@@ -365,8 +365,15 @@ export function apply(ctx, config) {
   }
 
   async function guarded(req, res, method) {
-    const rejection = ctx.connection.requestRejection(req);
-    if (rejection !== undefined) { res.statusCode = rejection; res.end(); return undefined; }
+    // DSH 0.2 exposed a manual cross-origin rejection helper on Connection.
+    // DSH 0.3 authorizes every WebServer route before dispatch (default policy
+    // "required"); the Connection service no longer offers requestRejection.
+    // Keep the old guard only when a host still provides it.
+    const requestRejection = ctx.connection?.requestRejection;
+    if (typeof requestRejection === 'function') {
+      const rejection = requestRejection.call(ctx.connection, req);
+      if (rejection !== undefined) { res.statusCode = rejection; res.end(); return undefined; }
+    }
     if (req.method !== method) { res.statusCode = 405; res.setHeader('allow', method); res.end(); return undefined; }
     if (method !== 'POST') return {};
     if (String(req.headers['content-type']).split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {

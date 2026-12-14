@@ -101,7 +101,7 @@ async function mount(t, options = {}) {
     },
     logger: { info() {}, debug() {}, warn() {}, error() {} },
     webServer: { register(route) { routes.set(route.path, route); return () => routes.delete(route.path); } },
-    connection: { requestRejection(req) {
+    connection: options.connection ?? { requestRejection(req) {
       if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== 'http://127.0.0.1')) return 403;
       return req.headers['x-test-cookie'] === 'yes' ? undefined : 401;
     } },
@@ -172,6 +172,22 @@ for (const options of [{ namespacePresent: false }, { noSettings: true }]) {
     assert.equal(host.services.get('modelSplitRoutes').resolve('gateway', 'fast').wireId, 'base');
   });
 }
+
+test('editor routes stay usable on a 0.3 Connection without requestRejection', async (t) => {
+  // DSH 0.3 WebServer authorizes routes before dispatch and the Connection
+  // service no longer exposes requestRejection; the handler must not crash with
+  // a TypeError (which the server turns into an empty HTTP 400).
+  const host = await mount(t, { connection: {} });
+  const described = await host.call('describe');
+  assert.equal(described.status, 200);
+  assert.equal(described.json().ok, true);
+  const catalog = await host.call('catalog');
+  assert.equal(catalog.status, 200);
+  const validated = await host.call('validate', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ document: DOCUMENT }) });
+  assert.equal(validated.status, 200);
+  const reloaded = await host.call('reload', { method: 'POST', headers: JSON_HEADERS, body: '{}' });
+  assert.equal(reloaded.status, 200);
+});
 
 test('only guarded editor routes are registered and private routes never alter native settings', async (t) => {
   const host = await mount(t);
