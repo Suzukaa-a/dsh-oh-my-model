@@ -1,6 +1,6 @@
 {
   "name": "dsh-oh-my-model",
-  "version": "0.1.0-2",
+  "version": "0.1.0-3",
   "description": "Manage AI providers and models in DeepSeek Harness, with catalog presets, aliases, per-model prompts and a bilingual editor.",
   "type": "module",
   "exports": {
@@ -60,7 +60,7 @@
   "license": "MIT",
   "engines": {
     "node": ">=22.13",
-    "dsh": ">=0.1.5-rc.3 <0.3.0"
+    "dsh": ">=0.3.0-rc.2 <0.4.0"
   },
   "dsh": {
     "bundle": {
@@ -74,13 +74,13 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.2",
-    "@deepseek-ai/dsh-atomic-write": ">=0.1.5-rc.3 <0.3.0",
-    "@deepseek-ai/dsh-llm": ">=0.1.5-rc.3 <0.3.0",
-    "@deepseek-ai/dsh-launch-environment": ">=0.1.5-rc.3 <0.3.0",
-    "@deepseek-ai/dsh-home-paths": ">=0.1.5-rc.3 <0.3.0",
-    "@deepseek-ai/dsh-credentials": ">=0.1.5-rc.3 <0.3.0",
-    "@deepseek-ai/dsh-llm-pi-ai": ">=0.1.5-rc.3 <0.3.0",
-    "@earendil-works/pi-ai": "^0.85.1 || ^0.87.1 || ^1.0.0",
+    "@deepseek-ai/dsh-atomic-write": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-launch-environment": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-home-paths": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-credentials": ">=0.3.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.3.0-rc.2 <0.4.0",
+    "@earendil-works/pi-ai": "^1.0.0",
     "chokidar": "^4.0.0 || ^5.0.0"
   },
   "peerDependenciesMeta": {

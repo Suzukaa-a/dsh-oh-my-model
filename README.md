@@ -20,7 +20,7 @@ following your Harness language preference.
 - Append dedicated system prompts per model, active only when that model is selected.
 - Fine-grained control over upstream model IDs, request parameters, cost rates, and compaction policies.
 
-Requires DSH `>=0.1.5-rc.3 <0.3.0` and Node.js `>=22.13`.
+Requires DSH `>=0.3.0-rc.2 <0.4.0` and Node.js `>=22.13`.
 
 ## Installation
 

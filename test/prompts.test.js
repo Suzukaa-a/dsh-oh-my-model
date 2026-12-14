@@ -4,6 +4,9 @@ import { Context } from '@deepseek-ai/cordis';
 import { SystemPrompt, renderPrompt } from '@deepseek-ai/dsh-system-prompt';
 import { createScope } from '@deepseek-ai/dsh-scope';
 import { installModelSelection, agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
+import SessionStore from '@deepseek-ai/dsh-session-store';
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import { compileModelsFile, createCatalog, parseModelsText } from '../core.js';
 import { ModelsDocument } from '../document.js';
 import { createPromptInstaller, MODEL_PROMPT_SECTION, registeredPrompts } from '../prompts.js';
@@ -49,15 +52,24 @@ async function fixture(t, { latePrompt = false } = {}) {
   const ctx = new Context();
   const agents = [];
   ctx.provide('agents', { list: () => agents });
+  await ctx.plugin(PersistedSessionDataService).await();
+  await ctx.plugin(SessionProjectionRegistry).await();
   let promptFork;
-  const mountPrompt = () => { promptFork = ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false }); };
-  if (!latePrompt) mountPrompt();
-  const agent = { id: 'test-agent', options: { provider: 'gateway', model: 'base' }, session: { requestHeader: () => undefined } };
+  const mountPrompt = async () => {
+    promptFork = ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, includeRuntimeContext: false });
+    await promptFork.await();
+  };
+  if (!latePrompt) await mountPrompt();
+  const storeFork = ctx.plugin(SessionStore);
+  await storeFork.await();
+  const data = await ctx.sessionData.create('test-agent');
+  const session = ctx.sessions.prepare(data, { mode: 'create' });
+  const agent = { id: 'test-agent', options: { provider: 'gateway', model: 'base' }, session };
   const scope = createScope(ctx, agent);
   agent.ctx = scope.ctx;
   agents.push(agent);
   const selection = { current: { provider: 'gateway', model: 'base' } };
-  installModelSelection(agent.ctx, selection);
+  installModelSelection(agent.ctx);
   const owner = ctx.plugin((owned) => { owned.provide('testInstaller', createPromptInstaller(owned)); });
   // Inject forks activate on Cordis's normal ready microtask.
   await new Promise((resolve) => setImmediate(resolve));
@@ -65,10 +77,6 @@ async function fixture(t, { latePrompt = false } = {}) {
   assert.ok(installer);
   const compiled = compileModelsFile(source(), catalog);
   installer.setTable(compiled.prompts, compiled.providers);
-  // dsh 0.2.2 captures the step's route on the assemble context and no longer
-  // publishes provider/model into the presentation, so the fixture supplies what
-  // the agent loop supplies: `{ ...assembleContextFor(agent), modelSelection }`.
-  // Older runtimes ignore the extra field and populate `variables` instead.
   const assembly = async () => ctx.systemPrompt.assemble({
     ...assembleContextFor(agent),
     modelSelection: selection.current,
@@ -80,7 +88,14 @@ async function fixture(t, { latePrompt = false } = {}) {
     provider: selection.current.provider,
     model: selection.current.model,
   }));
-  t.after(async () => { installer.dispose(); await owner.dispose(); await scope.dispose(); await promptFork?.dispose(); });
+  t.after(async () => {
+    installer.dispose();
+    await owner.dispose();
+    await scope.dispose();
+    await promptFork?.dispose();
+    await data.close();
+    await ctx.fiber.dispose();
+  });
   return { ctx, agent, selection, installer, assembly, request, mountPrompt,
     unmountPrompt: async () => { await promptFork.dispose(); },
   };
@@ -108,11 +123,11 @@ test('real Cordis assembly follows same-step selected route, preserves other sec
 
 test('optional prompt service can mount late and remount without duplicate or stale sections', async (t) => {
   const f = await fixture(t, { latePrompt: true });
-  f.mountPrompt();
+  await f.mountPrompt();
   await new Promise((resolve) => setImmediate(resolve));
   assert.match(renderPrompt(await f.assembly()), /model instructions/);
   await f.unmountPrompt();
-  f.mountPrompt();
+  await f.mountPrompt();
   await new Promise((resolve) => setImmediate(resolve));
   const result = await f.assembly();
   assert.equal(result.sections.filter((s) => s.name === MODEL_PROMPT_SECTION).length, 1);

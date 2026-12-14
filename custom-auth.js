@@ -1,13 +1,14 @@
 import { access } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
-import { recordKeyFor } from '@deepseek-ai/dsh-llm-pi-ai';
 import { LlmError } from '@deepseek-ai/dsh-llm';
 import {
-  credentialRef, isCredentialRefName, isCredentialKeySegment,
+  credentialKey, credentialRef, isCredentialRefName, isCredentialKeySegment,
   credentialKeyScope, credentialKeyId,
 } from '@deepseek-ai/dsh-credentials';
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment';
+
+const PI_AI_CREDENTIAL_SCOPE = 'llm-pi-ai';
 
 function toPiCredential(record) {
   if (record === undefined) return undefined;
@@ -50,25 +51,25 @@ export function createPiAuthInjection(ctx) {
     credentials: {
       async read(provider) {
         if (!isCredentialKeySegment(provider)) return undefined;
-        return toPiCredential(await ctx.get('credentials')?.readRecord(recordKeyFor(provider)));
+        return toPiCredential(await ctx.get('credentials')?.readRecord(credentialKey(PI_AI_CREDENTIAL_SCOPE, provider)));
       },
       async list() {
         return (await ctx.get('credentials')?.listRecords() ?? [])
-          .filter((entry) => credentialKeyScope(entry.key) === 'llm-pi-ai')
+          .filter((entry) => credentialKeyScope(entry.key) === PI_AI_CREDENTIAL_SCOPE)
           .map((entry) => ({ providerId: credentialKeyId(entry.key), type: entry.kind === 'api-key' ? 'api_key' : 'oauth' }));
       },
       async modify(provider, mutate) {
         if (!isCredentialKeySegment(provider)) {
           throw new LlmError(`model-split: provider "${provider}" cannot address a credential record; use apiKeyEnv`, 'UNSTORABLE_PROVIDER_ID');
         }
-        return toPiCredential(await writableStore(ctx).modifyRecord(recordKeyFor(provider), async (current) => {
+        return toPiCredential(await writableStore(ctx).modifyRecord(credentialKey(PI_AI_CREDENTIAL_SCOPE, provider), async (current) => {
           const next = await mutate(toPiCredential(current));
           return next === undefined ? undefined : toRecord(next);
         }));
       },
       async delete(provider) {
         if (!isCredentialKeySegment(provider)) return;
-        await writableStore(ctx).deleteRecord(recordKeyFor(provider));
+        await writableStore(ctx).deleteRecord(credentialKey(PI_AI_CREDENTIAL_SCOPE, provider));
       },
     },
     authContext: {

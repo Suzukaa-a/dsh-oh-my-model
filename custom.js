@@ -1,6 +1,6 @@
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai';
-import { resolveImageAttachmentAccess, assertUsableApiKey, resolveRetryPolicy, LlmError } from '@deepseek-ai/dsh-llm';
-import { credentialRef } from '@deepseek-ai/dsh-credentials';
+import { resolveImageAttachmentAccess, resolveRetryPolicy, LlmError, INVALID_CREDENTIAL_CODE } from '@deepseek-ai/dsh-llm';
+import { credentialRef, normalizeApiKey } from '@deepseek-ai/dsh-credentials';
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment';
 import { createProvider } from '@earendil-works/pi-ai';
 import { builtinProviders } from '@earendil-works/pi-ai/providers/all';
@@ -83,7 +83,10 @@ export function createCustomAdapter(ctx) {
       if (typeof key !== 'string' || key.length === 0) {
         throw new LlmError(`model-split: credential ${ref} is not configured`, 'MISSING_CREDENTIAL');
       }
-      return assertUsableApiKey(key, 'model-split', ref);
+      const checked = normalizeApiKey(key);
+      if (checked.ok) return checked.value;
+      const problem = checked.reason === 'empty' ? 'is blank' : 'contains characters no HTTP header can carry';
+      throw new LlmError(`model-split: the API key resolved from ${ref} ${problem}; set ${ref} to the raw key`, INVALID_CREDENTIAL_CODE);
     },
     resolveAttachments: () => ctx.get('attachments'),
     resolveImageAccess: (attachments, ref) => resolveImageAttachmentAccess(

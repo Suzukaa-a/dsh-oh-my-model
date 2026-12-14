@@ -36,16 +36,14 @@ function packageManifestOf(name) {
   }
 }
 
-test('native Harness compatibility gate accepts both supported runtime lines without exemptions', () => {
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.1.7-rc.2'), undefined);
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.1.7'), undefined);
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.0-rc.2'), undefined);
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.0'), undefined);
-  // 0.2.1 is the release line that added per-model transcript capabilities, which is
-  // what `inheritCompat` reads; the runtime must be accepted without an exemption.
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.1-rc.1'), undefined);
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.1-rc.2'), undefined);
-  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.2.1'), undefined);
+test('native Harness compatibility gate accepts the supported 0.3 runtime line without exemptions', () => {
+  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.3.0-rc.2'), undefined);
+  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.3.0'), undefined);
+  assert.equal(evaluatePluginCompatibility(manifest, {}, '0.3.1'), undefined);
+  // 0.2.x lacks the credential/request seams this build compiles against; the
+  // previous 0.1.0-2 release remains the line for that runtime.
+  assert.notEqual(evaluatePluginCompatibility(manifest, {}, '0.2.2-rc.1'), undefined);
+  assert.notEqual(evaluatePluginCompatibility(manifest, {}, '0.2.0'), undefined);
 });
 
 test('declared peers accept the actual SDK and pi-ai versions in this resolution environment', async () => {
@@ -54,11 +52,10 @@ test('declared peers accept the actual SDK and pi-ai versions in this resolution
     assert.ok(semver.satisfies(installed.version, range, { includePrerelease: true }), `${name}@${installed.version} must satisfy ${range}`);
   }
   const piRange = manifest.peerDependencies['@earendil-works/pi-ai'];
-  for (const version of ['0.85.1', '0.87.1']) assert.ok(semver.satisfies(version, piRange));
-  // pi-ai 1.x is what dsh 0.2.1 ships; `conversationUpdates()` and its
-  // mid-conversation compat flags only exist there.
+  // pi-ai 1.x is what the DSH 0.3 line ships; this build compiles against it.
   assert.ok(semver.satisfies('1.0.2', piRange));
-  assert.ok(semver.satisfies('1.3.0', piRange));
+  assert.ok(semver.satisfies('1.10.0', piRange));
+  assert.equal(semver.satisfies('0.87.1', piRange), false);
   assert.equal(semver.satisfies('0.88.0', piRange), false);
 });
 

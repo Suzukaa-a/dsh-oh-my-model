@@ -5,7 +5,7 @@
 | Requirement | Value |
 | --- | --- |
 | Node.js | `>=22.13` |
-| DSH | `>=0.1.5-rc.3 <0.3.0` |
+| DSH | `>=0.3.0-rc.2 <0.4.0` |
 | Package | `dsh-oh-my-model` |
 
 Peer dependencies:
@@ -13,8 +13,8 @@ Peer dependencies:
 - `@deepseek-ai/cordis` `^4.0.2`
 - `@deepseek-ai/dsh-atomic-write`, `dsh-llm`, `dsh-launch-environment`,
   `dsh-home-paths`, `dsh-credentials`, `dsh-llm-pi-ai`
-  `>=0.1.5-rc.3 <0.3.0`
-- `@earendil-works/pi-ai` `^0.85.1 || ^0.87.1 || ^1.0.0` (optional)
+  `>=0.3.0-rc.2 <0.4.0`
+- `@earendil-works/pi-ai` `^1.0.0` (optional)
 - `chokidar` `^4.0.0 || ^5.0.0` (optional)
 
 Installing a bundle whose declared peers fall outside the running DSH version is
